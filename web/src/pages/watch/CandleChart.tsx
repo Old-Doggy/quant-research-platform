@@ -94,7 +94,8 @@ const noPriceLabel = { priceLineVisible: false, lastValueVisible: false }
 function chartColors(theme: Theme) {
   const color = (key: Parameters<typeof readColor>[0]) => readColor(key, theme)
   return {
-    layout: { background: { color: color('surface') }, textColor: color('textSecondary'), fontSize: 11, attributionLogo: false },
+    layout: { background: { color: color('surface') }, textColor: color('textSecondary'), fontSize: 11,
+      fontFamily: 'Arial, "Liberation Sans", sans-serif', attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: { color: color('border') } },
     crosshair: { mode: 0, vertLine: { color: color('benchmark'), labelVisible: false },
       horzLine: { color: color('benchmark'), labelVisible: true } },
@@ -139,7 +140,9 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
       const size = Math.abs(value)
       const [scale, magnitude] = size >= 1e9 ? [1e9, 'G'] : size >= 1e6 ? [1e6, 'M']
         : size >= 1e3 ? [1e3, 'k'] : [1, '']
-      return `${Number((value / scale).toFixed(1))}${magnitude}${volumeUnit}`
+      const compact = value / scale
+      // Keep tick labels inside the shared axis. The readout shows the full volume.
+      return `${Number(compact.toFixed(Math.abs(compact) >= 100 ? 0 : 1))}${magnitude}${volumeUnit}`
     },
   } })
   const volumes = new Map(payload.volume.map(point => [point.time, point.value]))

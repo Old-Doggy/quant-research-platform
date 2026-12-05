@@ -28,16 +28,20 @@ export function Drawer({ title, description, onClose, returnFocusTo, returnFocus
           const index = returnFocusIndex ?? null
           const restore = trigger.current ?? returnFocusTo ?? null
           trigger.current = null
-          requestAnimationFrame(() => {
-            if (index !== null) {
+          if (index !== null) {
+            requestAnimationFrame(() => {
               const panel = returnFocusScope?.current?.querySelector('[role="tabpanel"][data-state="active"]')
               const row = panel?.querySelector<HTMLElement>(`[data-row-index="${index}"]`)
               const target = row ?? panel?.querySelector<HTMLElement>('tbody tr')
               target?.focus({ preventScroll: true })
-              return
-            }
-            if (restore?.isConnected) restore.focus({ preventScroll: true })
-          })
+            })
+            return
+          }
+          // Radix runs this after unmount. Keep focus if the user has already moved it.
+          const active = document.activeElement
+          if (restore?.isConnected && (!active?.isConnected || active === document.body)) {
+            restore.focus({ preventScroll: true })
+          }
         }}>
         <div className={styles.drawerHeader}>
           <Dialog.Title>{title}</Dialog.Title>
