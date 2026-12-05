@@ -1,12 +1,12 @@
-# 量化研究与可视化平台
+<h1 align="center">量化研究与可视化平台</h1>
 
-面向 A 股的研究工作台：从行情与因子出发，完成策略回测、组合构建与结果核查，并导出一份可离线打开的完整报告。后端 FastAPI，前端 React + Plotly，本地单用户运行。
+<p align="center">面向 A 股的研究工作台 · 本地单用户 · 当前版本 <strong>1.1.3</strong></p>
 
-当前版本 **1.1.3**。
+<p align="center"><a href="https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml"><img src="https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a></p>
 
-[![CI](https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml)
+<p align="center"><img src="docs/images/workbench-result.png" alt="组合结果页：净值与回撤、账户对账与逐日账本" width="920"></p>
 
-![组合结果页：净值与回撤、账户对账与逐日账本](docs/images/workbench-result.png)
+　　面向 A 股的研究工作台：从行情与因子出发，完成策略回测、组合构建与结果核查，并导出一份可离线打开的完整报告。后端 FastAPI，前端 React + Plotly，本地单用户运行。
 
 [特性](#特性) · [界面](#界面) · [安装](#安装) · [启动](#启动) · [测试](#测试) · [目录](#目录) · [文档](#文档) · [引用边界](#引用边界)
 
@@ -19,13 +19,11 @@
 
 ## 界面
 
-总览把研究线、最近运行和待办放在一屏，每一步的完成状态直接可见：
-
-![总览：研究线、最近运行与快捷入口](docs/images/workbench-overview.png)
+<p align="center"><img src="docs/images/workbench-overview.png" alt="总览：研究线、最近运行与快捷入口" width="920"></p>
 
 ## 安装
 
-准备 Python 3.12 或 3.13、Node.js 24。以下为 Windows PowerShell 命令，在克隆后的仓库根目录执行。
+　　准备 Python 3.12 或 3.13、Node.js 24。以下为 Windows PowerShell 命令，在克隆后的仓库根目录执行。
 
 ```powershell
 python -m venv .venv
@@ -48,13 +46,13 @@ python tools/seed_demo.py
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8620
 ```
 
-打开 [工作台](http://127.0.0.1:8620/) 或检查 [API 健康状态](http://127.0.0.1:8620/api/health)。Windows 也可以在生成演示后双击 `启动工作台.cmd`。旧版 Streamlit 入口为 `python -m streamlit run streamlit_app.py`。
+　　打开 [工作台](http://127.0.0.1:8620/) 或检查 [API 健康状态](http://127.0.0.1:8620/api/health)。Windows 也可以在生成演示后双击 `启动工作台.cmd`。旧版 Streamlit 入口为 `python -m streamlit run streamlit_app.py`。
 
 合成样例无需行情账号。真实运行需要本地行情目录与运行归档，见[使用手册](docs/使用手册.md)。
 
 ## 测试
 
-安装 PowerShell 7、pytest、HTTPX 和 Chromium 后运行离线门禁。Ubuntu 上如缺少浏览器系统库，安装 Chromium 时使用 `npx playwright install --with-deps chromium`。
+　　安装 PowerShell 7、pytest、HTTPX 和 Chromium 后运行离线门禁。Ubuntu 上如缺少浏览器系统库，安装 Chromium 时使用 `npx playwright install --with-deps chromium`。
 
 ```powershell
 python -m pip install pytest httpx
