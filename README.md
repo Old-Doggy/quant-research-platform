@@ -1,10 +1,27 @@
 # 量化研究与可视化平台
 
-当前版本 **1.1.3**。FastAPI 与 React 工作台提供行情查看、数据检查、策略回测、因子与组合结果分析及离线报告。首次启动可用内置合成运行。
+面向 A 股的研究工作台：从行情与因子出发，完成策略回测、组合构建与结果核查，并导出一份可离线打开的完整报告。后端 FastAPI，前端 React + Plotly，本地单用户运行。
+
+当前版本 **1.1.3**。
 
 [![CI](https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml)
 
-[安装](#安装) · [启动](#启动) · [测试](#测试) · [贡献指南](CONTRIBUTING.md)
+![组合结果页：净值与回撤、账户对账与逐日账本](docs/images/workbench-result.png)
+
+[特性](#特性) · [界面](#界面) · [安装](#安装) · [启动](#启动) · [测试](#测试) · [目录](#目录) · [文档](#文档) · [引用边界](#引用边界)
+
+## 特性
+
+- **一条链路走到底**：数据 → 因子 → 策略 → 组合 → 实验 → 作品，每一步的产物都能回到上一环核对。
+- **PIT 复权**：信号只用决策日已知的公告与因子，成交按原始报价，分红送转在除权日入账；不再用"今天的复权因子"回算历史。
+- **结果自带完整性标注**：每个运行标明因子基准、价格基准与可用性证明；不满足条件的结论在页面和报告里明确标为不可引用。
+- **可核查**：账户对账（现金 + 市值 = 净值）、逐笔成交、逐日成本都可展开；报告导出为单个 HTML，离线可打开。
+
+## 界面
+
+总览把研究线、最近运行和待办放在一屏，每一步的完成状态直接可见：
+
+![总览：研究线、最近运行与快捷入口](docs/images/workbench-overview.png)
 
 ## 安装
 
@@ -33,13 +50,7 @@ python -m uvicorn api.main:app --host 127.0.0.1 --port 8620
 
 打开 [工作台](http://127.0.0.1:8620/) 或检查 [API 健康状态](http://127.0.0.1:8620/api/health)。Windows 也可以在生成演示后双击 `启动工作台.cmd`。旧版 Streamlit 入口为 `python -m streamlit run streamlit_app.py`。
 
-合成样例无需行情账号。真实运行使用有权限的本地行情与归档。已公开的作品摘要和曲线保留在仓库中。
-
-[使用手册](docs/使用手册.md) · [升级手册](docs/升级手册.md) · [计算口径](docs/methodology.md) · [发布说明](RELEASE-NOTES.md)
-
-## 打包
-
-前端构建完成后运行 `pwsh -NoProfile -File scripts/package_release.ps1 -Zip`。在生成的包目录内执行 `pwsh -NoProfile -File scripts/release_check.ps1` 校验清单和演示。源码仓库的完整发布检查另需本地验收归档。
+合成样例无需行情账号。真实运行需要本地行情目录与运行归档，见[使用手册](docs/使用手册.md)。
 
 ## 测试
 
@@ -54,4 +65,37 @@ $env:CI = '1'  # 使用 Playwright 安装的 Chromium
 pwsh -NoProfile -File scripts/run_checks.ps1 -Fixture
 ```
 
-CI 使用合成行情、合成作品证据与临时运行目录。PIT 可见性依据日频近似，研究结论适用于各自样本和执行口径。[版本记录](CHANGELOG.md)
+CI 使用合成行情、合成作品证据与临时运行目录，Python 3.12 与 3.13 两个版本都在跑这套门禁。
+
+## 目录
+
+```
+api/             FastAPI 路由与服务
+portfolio_app/   研究引擎：回测、组合、因子、PIT 复权
+web/             React + Plotly 前端与端到端测试
+tests/           Python 回归与合成夹具
+scripts/         启动、打包、备份、门禁
+tools/           数据准备与演示生成
+docs/            手册、计算口径与架构说明
+```
+
+## 文档
+
+- [使用手册](docs/使用手册.md)：八个工作区的用法与导出方式
+- [升级与回滚](docs/升级手册.md)：备份、换包、恢复
+- [计算口径](docs/methodology.md)：收益、费用、风险指标的约定
+- [架构说明](docs/ARCHITECTURE.md)
+- [贡献指南](CONTRIBUTING.md)
+- [发布说明](RELEASE-NOTES.md) · [版本记录](CHANGELOG.md)
+
+## 引用边界
+
+1. 仓库内的真实档案是**固定样本**（30 只标的级别），结论不能外推到全市场。
+2. PIT 可见性采用**日频近似**（公告日视为可见），不等于逐笔可证明的时点合同。
+3. 结果是**离线模拟**：按下一共同观测日成交、10 bp 模型佣金，不含真实冲击成本与容量约束。
+4. 服务**无鉴权**，只绑定 `127.0.0.1`，不能直接暴露到公网。
+5. 真实行情与运行归档**不进仓库**，需本地数据目录；仓库内提供合成演示用于快速体验。
+
+## 许可
+
+见 [LICENSE](LICENSE)。
