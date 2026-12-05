@@ -74,3 +74,4 @@ def build_factor_strategy_draft(
         },
         "backtest": {"status": "not_run", "result": None},
     }
+

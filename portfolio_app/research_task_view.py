@@ -74,7 +74,7 @@ def _task_progress(runner, workspace):
 
 
 def background_task(*, workspace, identity, compute, start=False, public_mode=False,
-                    show_foreign_progress=True):
+                    show_foreign_progress=True, run_id=None):
     """Return (current snapshot, successful result); reject other-workspace overlap."""
     st.session_state['_current_task_identity_' + workspace] = identity
     runner = session_runner(public_mode=public_mode)
@@ -93,7 +93,7 @@ def background_task(*, workspace, identity, compute, start=False, public_mode=Fa
                     previous_owner[1], previous, runner.result())
             key = build_research_cache_key(dataset_id=workspace, data_version=identity,
                 processing={'revision': computation_revision()}, engine_id='session-task.v1')
-            runner.start(key, compute)
+            runner.start(key, compute, run_id=run_id, kind=workspace)
             st.session_state['_research_task_owner'] = (workspace, identity)
     owner = st.session_state.get('_research_task_owner')
     task = runner.snapshot()
@@ -144,7 +144,7 @@ def background_run(state, compute, *, workspace, start=False, public_mode=False)
         st.session_state[pending_key] = state
     task, result = background_task(workspace=workspace, identity=state.draft_fingerprint,
                                   compute=compute, start=accepted, public_mode=public_mode,
-                                  show_foreign_progress=state.status is not RunStatus.RESULT)
+                                  show_foreign_progress=state.status is not RunStatus.RESULT, run_id=state.run_id)
     if state.status is RunStatus.RUNNING:
         if task['status'] == 'succeeded' and result is not None:
             state = complete_run(state, result)

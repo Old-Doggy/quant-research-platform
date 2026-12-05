@@ -65,3 +65,4 @@ def build_strategy_catalog(
         strategy_id = _text(item.get("strategy_id"), "unavailable strategy_id")
         add(_record(strategy_id, _text(item.get("display_name"), "unavailable display_name"), "display_only", ["view_summary"], source="unavailable"))
     return result
+

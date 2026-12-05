@@ -208,15 +208,19 @@ def build_forward_labels(frame: pd.DataFrame, spec: LabelSpec, *, benchmark_fram
         benchmark_symbols = benchmark["symbol"].unique()
         if len(benchmark_symbols) != 1:
             raise LabelBuildError("benchmark data must contain exactly one symbol")
-        benchmark_labels, _ = _raw_forward_values(benchmark, spec)
-        benchmark_by_date = pd.Series(
-            benchmark_labels.to_numpy(), index=benchmark["trade_date"].to_numpy()
-        )
+        benchmark_labels, benchmark_end = _raw_forward_values(benchmark, spec)
+        by_date = benchmark["trade_date"]
         data_dates = data["trade_date"]
-        labels = labels - data_dates.map(benchmark_by_date)
-        available = available.where(available.notna(), pd.NaT)
-        missing_benchmark = data_dates.map(benchmark_by_date).isna() & labels.notna()
-        labels.loc[missing_benchmark] = np.nan
+        benchmark_return = data_dates.map(pd.Series(benchmark_labels.to_numpy(), index=by_date))
+        benchmark_available = data_dates.map(pd.Series(benchmark_end.to_numpy(), index=by_date))
+        aligned = available.notna() & available.eq(benchmark_available)
+        if spec.return_convention == "next_open_to_next_close":
+            asset_start = data.groupby("symbol", sort=False)["trade_date"].shift(-1)
+            benchmark_start = data_dates.map(pd.Series(by_date.shift(-1).to_numpy(), index=by_date))
+            aligned &= asset_start.eq(benchmark_start)
+        labels = (labels - benchmark_return).where(aligned)
+        both_endpoints = available.notna() & benchmark_available.notna()
+        available = available.where(available.ge(benchmark_available), benchmark_available).where(both_endpoints)
     if spec.prediction_direction == "forward_rank":
         rank_output = pd.Series(np.nan, index=data.index, dtype=float)
         for _, indices in data.groupby("trade_date", sort=False).groups.items():

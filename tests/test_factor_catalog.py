@@ -15,23 +15,23 @@ from portfolio_app.factor_catalog import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("suffix", ["jsonl", "csv"])
-def test_registry_summary_omits_formula_and_source_fields(tmp_path, suffix):
-    row = dict(factor_id="DEMO-001", design_family="momentum", framework_key="demo",
-               fields_used="close", expression="private_formula", source_files="private_notes.txt")
-    path=tmp_path/f"registry.{suffix}"
-    if suffix == "jsonl":
-        path.write_text(json.dumps(row)+"\n", encoding="utf-8")
-    else:
-        import csv
-        with path.open("w", encoding="utf-8", newline="") as f:
-            writer=csv.DictWriter(f,fieldnames=list(row));writer.writeheader();writer.writerow(row)
-    catalog=load_factor_catalog(path)
-    assert catalog.total_count == 1
-    assert catalog.status_counts[FactorStatus.DESIGN_ONLY.value] == 1
-    serialized=json.dumps(catalog.to_dict())
-    for forbidden in ["expression", "source_files", "private_formula", "private_notes"]:
+def test_read_only_registry_contains_366_designs_without_private_fields_in_summary() -> None:
+    catalog = load_factor_catalog(ROOT / "worldquant_factor_registry.jsonl")
+
+    assert catalog.total_count == 366
+    assert catalog.status_counts[FactorStatus.DESIGN_ONLY.value] == 366
+    serialized = json.dumps(catalog.to_dict(), ensure_ascii=False)
+    for forbidden in ("expression", "source_files", "C:\\", "/Users/", "account"):
         assert forbidden not in serialized
+
+
+def test_csv_registry_has_same_count_and_safe_output() -> None:
+    catalog = load_factor_catalog(ROOT / "worldquant_factor_registry.csv")
+
+    assert catalog.total_count == 366
+    serialized = json.dumps(catalog.to_dict(), ensure_ascii=False)
+    assert "expression" not in serialized
+    assert "historical conversation" not in serialized
 
 
 def test_available_fields_change_status_but_do_not_expose_dependencies() -> None:
@@ -136,3 +136,4 @@ def test_registry_reader_is_read_only_and_rejects_duplicate_or_malformed_rows() 
     finally:
         duplicate.unlink(missing_ok=True)
         malformed.unlink(missing_ok=True)
+

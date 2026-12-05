@@ -89,3 +89,4 @@ def preflight_strategy_run(spec: StrategyRunSpec, manifest: Mapping[str, Any]) -
     if not {"raw_price_share_ledger", "cash_backtest"}.issubset(capabilities):
         proxy_reasons.append("dataset capability is proxy-only")
     return PreflightReport(PreflightStatus.PROXY_ONLY, True, False, "research_proxy_only", tuple(proxy_reasons))
+

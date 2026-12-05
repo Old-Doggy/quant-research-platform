@@ -109,3 +109,4 @@ def test_ambiguous_ohlc_bar_is_conservative_when_stop_and_take_profit_both_touch
 def test_position_rule_configuration_fails_closed(kwargs, match):
     with pytest.raises(PositionRuleError, match=match):
         evaluate_position_rules(frame(), buy_dates=set(), exit_dates=set(), execution_lag_sessions=1, **kwargs)
+

@@ -1,0 +1,2 @@
+model,evidence_case,asset_scope,status,status_label,period,annual_return,sharpe,max_drawdown,cost_assumption,source,limitations
+model2,validation_summary,合成资产,review_required,样本验证,2023-01-01 至 2025-12-31,0.03,0.42,-0.18,基线成本,curated research summary,合成门禁未通过

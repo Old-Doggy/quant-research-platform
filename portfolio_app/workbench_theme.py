@@ -24,4 +24,4 @@ def apply_workbench_theme() -> None:
 
 def render_sidebar_brand() -> None:
     st.html('''<div class="quant-brand"><span class="quant-brand-mark" aria-hidden="true">
-    <i></i></span><div class="quant-brand-text"><strong>量化研究<span style="display:block">与可视化平台</span></strong><small>QUANT RESEARCH</small></div></div>''')
+    <i></i></span><div class="quant-brand-text"><strong>量化研究台</strong><small>QUANT RESEARCH</small></div></div>''')

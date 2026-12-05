@@ -6,14 +6,19 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 import pytest
 
+from api.routers.showcase import evidence_root
 from portfolio_app.evidence import build_model_comparison_rows, build_research_artifact_manifest, load_all_model_evidence, load_model7_evidence
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC_EVIDENCE = ROOT / "public_evidence"
 
 
-def test_public_evidence_covers_models_one_to_seven():
+@pytest.fixture(name="PUBLIC_EVIDENCE")
+def public_evidence():
+    return evidence_root() / "public_evidence"
+
+
+def test_public_evidence_covers_models_one_to_seven(PUBLIC_EVIDENCE):
     expected = {
         "model1_summary.csv",
         "model2_summary.csv",
@@ -39,7 +44,7 @@ def test_public_evidence_covers_models_one_to_seven():
         assert frame["model"].eq(name.split("_")[0]).all()
 
 
-def test_public_evidence_has_no_absolute_paths_or_sensitive_runtime_fields():
+def test_public_evidence_has_no_absolute_paths_or_sensitive_runtime_fields(PUBLIC_EVIDENCE):
     absolute_path = re.compile(r"[A-Za-z]:[\\/]|\\\\[A-Za-z0-9_.-]+\\|/(?:home|Users|mnt|tmp)/")
     sensitive_assignment = re.compile(
         r"(?:password|secret|api[_-]?key|access[_-]?token|broker[_-]?account|account[_-]?id)"
@@ -55,14 +60,14 @@ def test_public_evidence_has_no_absolute_paths_or_sensitive_runtime_fields():
         assert path.stat().st_size < 1_000_000, path.name
 
 
-def test_public_sources_are_safe_labels_not_private_artifact_paths():
+def test_public_sources_are_safe_labels_not_private_artifact_paths(PUBLIC_EVIDENCE):
     for path in PUBLIC_EVIDENCE.glob("*.csv"):
         frame = pd.read_csv(path)
         if "source" in frame:
             assert frame["source"].eq("curated research summary").all(), path.name
 
 
-def test_model7_runtime_state_is_not_presented_as_performance():
+def test_model7_runtime_state_is_not_presented_as_performance(PUBLIC_EVIDENCE):
     frame = pd.read_csv(PUBLIC_EVIDENCE / "model7_summary.csv")
     runtime = frame.loc[frame["evidence_case"].eq("runtime_state")].iloc[0]
     assert runtime["status"] == "runtime_only"
@@ -73,12 +78,12 @@ def test_model7_runtime_state_is_not_presented_as_performance():
 
 
 @pytest.mark.parametrize("model", ["model2", "model6"])
-def test_failed_research_gates_remain_visible(model):
+def test_failed_research_gates_remain_visible(model, PUBLIC_EVIDENCE):
     frame = pd.read_csv(PUBLIC_EVIDENCE / f"{model}_summary.csv")
     assert frame["status"].eq("review_required").all()
 
 
-def test_model3_annual_oos_keeps_negative_and_partial_years():
+def test_model3_annual_oos_keeps_negative_and_partial_years(PUBLIC_EVIDENCE):
     frame = pd.read_csv(PUBLIC_EVIDENCE / "model3_annual_oos.csv", dtype={"year": str})
     assert frame.loc[frame["year"].eq("2022"), "annual_return"].iloc[0] < 0
     partial = frame.loc[frame["year"].eq("2026")].iloc[0]
@@ -90,7 +95,7 @@ def test_model3_annual_oos_keeps_negative_and_partial_years():
         assert summary[field] == pytest.approx(aggregate[field], abs=1e-10)
 
 
-def test_public_loaders_work_without_private_outputs():
+def test_public_loaders_work_without_private_outputs(PUBLIC_EVIDENCE):
     with TemporaryDirectory(prefix=".tmp_public_evidence_", dir=ROOT) as temporary:
         verification_root = Path(temporary)
         shutil.copytree(PUBLIC_EVIDENCE, verification_root / "public_evidence")
@@ -112,7 +117,7 @@ def test_public_loaders_work_without_private_outputs():
 
 
 def test_public_downloads_never_include_private_artifacts():
-    manifest = build_research_artifact_manifest(ROOT, public_only=True)
+    manifest = build_research_artifact_manifest(evidence_root(), public_only=True)
     assert len(manifest) == 7
     for entry in manifest:
         assert entry["artifacts"]

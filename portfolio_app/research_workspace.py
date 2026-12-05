@@ -4,11 +4,27 @@ from portfolio_app.research_help import help_link
 
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
+import numpy as np
+import plotly.graph_objects as go
 
 from portfolio_app.research_audit_view import register_run
 from portfolio_app.research_charts import build_performance_chart, CHART_CONFIG
+from portfolio_app.research_charts import style_chart
+from portfolio_app.design_tokens import COLOR_TOKENS
+from portfolio_app.result_tearsheet import monthly_returns, return_histogram
 
 T = TypeVar("T")
+
+
+def tearsheet_availability(curve) -> dict[str, bool]:
+    """Report whether archived returns support either result chart."""
+    return {"monthly": not monthly_returns(curve).empty,
+            "histogram": return_histogram(curve)["samples"] >= 60}
+
+
+def _tearsheet_colorscale() -> list[list[object]]:
+    return [[0.0, COLOR_TOKENS["down"]], [0.5, "#FFFFFF"], [1.0, COLOR_TOKENS["up"]]]
+
 
 _RESEARCH_GLOBALS = (
     "PUBLIC_MODE", "SAMPLE_ROOT", "STRATEGIES", "RunStatus", "json", "pd", "st",
@@ -128,7 +144,8 @@ def _render_single_strategy_result_payload(
                 {"研究检查": "研究限制", "结果": "；".join(limitations)},
             ]), width="stretch", hide_index=True)
     with curve_tab:
-        curve = pd.DataFrame(performance.get("curve", []))
+        archived_curve = performance.get("curve", [])
+        curve = pd.DataFrame(archived_curve)
         if curve.empty:
             st.info("当前结果没有可展示的净值曲线。")
         else:
@@ -142,6 +159,44 @@ def _render_single_strategy_result_payload(
             def _explain_141():
                 st.write('净值已扣设定成本；灰线为同标的买入持有，回撤相对策略历史峰值。拖动框选缩放，双击复位，点击图例显隐。')
             help_link('图表与计算说明', _explain_141, key='research_workspace_help_141')
+        availability = tearsheet_availability(archived_curve)
+        monthly = monthly_returns(archived_curve)
+        histogram = return_histogram(archived_curve, bins=31)
+        monthly_column, histogram_column = st.columns(2)
+        with monthly_column:
+            st.caption('月度收益 · 含交易成本 · 由归档逐日收益连乘')
+            if not availability['monthly']:
+                st.info('有效月份不足 3 个，暂不展示月度收益热力图。')
+            else:
+                values = monthly.to_numpy(dtype=float)
+                extent = float(np.nanmax(np.abs(values))) or 1.0
+                text = [["" if pd.isna(value) else f"{value:.2%}" for value in row] for row in values]
+                figure = go.Figure(go.Heatmap(
+                    z=values, x=[*range(1, 13), '全年'], y=[str(year) for year in monthly.index],
+                    text=text, texttemplate='%{text}', colorscale=_tearsheet_colorscale(),
+                    zmin=-extent, zmax=extent,
+                    showscale=False, hovertemplate='%{y}年 %{x}月<br>收益 %{text}<extra></extra>',
+                ))
+                style_chart(figure, height=300, revision=f'monthly-{state.run_id}')
+                figure.update_layout(margin=dict(l=18, r=18, t=24, b=32))
+                st.plotly_chart(figure, width='stretch', config=CHART_CONFIG,
+                                key=f'monthly-returns-{state.run_id}')
+        with histogram_column:
+            if histogram['samples'] < 60:
+                st.info('样本不足 60 个交易日，分布仅作描述')
+            else:
+                centers = histogram['x']
+                colors = [COLOR_TOKENS['down'] if center < 0 else COLOR_TOKENS['up'] for center in centers]
+                figure = go.Figure(go.Bar(
+                    x=centers, y=histogram['count'], marker_color=colors,
+                    hovertemplate='日收益 %{x:.2%}<br>交易日数 %{y}<extra></extra>',
+                ))
+                figure.add_vline(x=histogram['var5'], line_dash='dash', line_color=COLOR_TOKENS['warning'],
+                                 annotation_text=f"VaR 5% {histogram['var5']:.2%}")
+                style_chart(figure, height=300, revision=f'histogram-{state.run_id}')
+                figure.update_layout(margin=dict(l=18, r=18, t=24, b=42))
+                st.plotly_chart(figure, width='stretch', config=CHART_CONFIG,
+                                key=f'daily-return-histogram-{state.run_id}')
     with trades_tab:
         trade_frame = build_strategy_result_trade_frame(details)
         if trade_frame.empty:
@@ -488,3 +543,4 @@ def _render_explicit_research_workspace(route_state) -> None:
         else:
             st.html('<div class="quant-empty"><strong>查看策略表现</strong>'
                 '选择标的与策略，点击“运行研究”。</div>')
+

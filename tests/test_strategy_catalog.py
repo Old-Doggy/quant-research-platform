@@ -85,3 +85,4 @@ def test_catalog_rejects_invalid_status_and_duplicate_strategy_ids():
         build_strategy_catalog(
             unavailable=[{"strategy_id": "trend", "display_name": "duplicate"}]
         )
+

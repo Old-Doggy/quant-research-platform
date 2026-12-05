@@ -67,7 +67,7 @@ def list_project_artifacts(root, model_id, *, language="zh"):
             "sha256": digest, "source_version": "sha256:" + digest,
             "review_date": "2026-11-01", "upstream_version_status": "not_disclosed",
             "source": "既有筛选研究摘要；内容指纹对应本次本地登记，原始研究版本未披露。" if zh else "Existing curated research summary; content fingerprint identifies this local registration. Original research version is not disclosed.",
-            "license_status": "MIT", "publication_status": "public",
-            "license_note": "经项目所有者授权公开的历史汇总，按 MIT 许可证发布。" if zh else "Historical aggregates published with owner authorization under the MIT license.",
+            "license_status": "pending", "publication_status": "local_only",
+            "license_note": "再分发权利与许可证待确认；仅限本地审阅，未获 GitHub 发布授权。" if zh else "Redistribution rights and license are pending; local review only, not authorized for GitHub publication.",
             "limitations": limitations})
     return result

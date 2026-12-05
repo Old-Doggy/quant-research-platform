@@ -102,3 +102,4 @@ def validate_sellable_quantity(
         reason = "insufficient_sellable_qty" if rule.t_plus_one and sellable < total_quantity else "insufficient_position"
         return SellableQuantityResult(False, reason, sellable)
     return SellableQuantityResult(True, "allowed", sellable)
+

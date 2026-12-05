@@ -86,3 +86,4 @@ def test_ledger_rejects_duplicate_fill_and_invalid_fill() -> None:
 
     with pytest.raises(ValueError, match="quantity"):
         FillEvent("fill-6", "order-6", "600000.SH", "BUY", 0, 10.0, "2024-01-08")
+

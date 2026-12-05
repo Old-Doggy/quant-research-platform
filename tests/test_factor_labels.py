@@ -189,3 +189,25 @@ def test_memory_cache_hits_and_misses_by_complete_key_without_mutating_frames() 
     cached.loc[0, "close"] = -1
     assert cache.get(key).loc[0, "close"] == 11
     assert cache.stats() == {"hits": 2, "misses": 1, "entries": 1}
+
+
+def test_excess_return_rejects_mismatched_benchmark_endpoints():
+    asset = pd.DataFrame({
+        "symbol": "AAA",
+        "trade_date": ["2025-01-06", "2025-01-07", "2025-01-08"],
+        "open": [100.0, 110.0, 120.0],
+        "close": [100.0, 110.0, 120.0],
+    })
+    benchmark = pd.DataFrame({
+        "symbol": "BENCH",
+        "trade_date": ["2025-01-06", "2025-01-08", "2025-01-09"],
+        "open": [100.0, 150.0, 150.0],
+        "close": [100.0, 150.0, 150.0],
+    })
+    labels = build_forward_labels(
+        asset, label_spec(prediction_direction="forward_excess_return", horizon_sessions=1),
+        benchmark_frame=benchmark,
+    ).data
+    assert labels["forward_label"].isna().all()
+    assert labels.loc[0, "label_available_at"] == pd.Timestamp("2025-01-08")
+    assert pd.isna(labels.loc[1, "label_available_at"])

@@ -47,7 +47,7 @@ def render_project_dossiers(project_root, *, language="zh", local_results=False)
         st.caption("已验证：登记的公开证据可用；需复核：研究验收尚未通过；公开摘要：仅展示经过筛选的聚合摘要；演示案例：使用合成数据的通用功能示例；暂无公开证据：保留项目说明，但当前副本没有可展示的证据。" if zh else
             "Reviewed: registered public evidence is available; Review required: the research gate is still open; Reviewed summary: only curated aggregate evidence is shown; Demonstration: a generic feature example using synthetic data; No public evidence: the project description remains, but this copy has no evidence to display.")
         st.markdown("**公开边界**" if zh else "**Public disclosure boundary**")
-        st.caption(("曲线读取仓库中的历史汇总结果；原始行情、模型权重和逐股仓位不包含在内。" if zh else "Curves use the bundled historical aggregates; raw market data, model weights and security-level positions are not included.") if local_results else
+        st.caption(("本地曲线读取对应的逐日回测记录，公开导出仍使用白名单。" if zh else "Local curves use matching daily backtest records; public exports use the allowlist.") if local_results else
             ("公开展示只读取审查摘要；策略核心、参数、原始行情与标的级运行信息保持私有。" if zh else "The view reads reviewed public summaries. Strategy cores, exact settings, raw market data, and security-level runtime records remain private."))
     status_labels = {"all": "全部状态" if zh else "All statuses", **_STATUS[language]}
     model_column, status_column = st.columns([3, 1])

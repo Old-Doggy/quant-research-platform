@@ -17,8 +17,8 @@ def render_project_process(model_id, *, language):
 
 def render_project_artifacts(root, artifacts, *, language):
     zh = language == "zh"
-    st.caption("以下为作者授权公开的历史研究汇总，按 MIT 许可证发布。" if zh else
-        "Owner-authorized historical aggregates, published under the MIT license.")
+    st.info("这些脱敏文件用于本地审阅。历史摘要的再分发权利和许可证待确认，不随当前 GitHub 包发布。" if zh else
+        "These redacted files are for local review. Redistribution rights and licensing remain pending; historical summaries are excluded from the current GitHub package.")
     reasons = {
         "missing": "文件缺失" if zh else "File missing",
         "changed": "文件与已登记版本不一致，需重新复核" if zh else "File differs from the registered review; review required",

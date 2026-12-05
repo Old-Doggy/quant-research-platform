@@ -131,3 +131,4 @@ def apply_fill(
         ledger=(*state.ledger, entry),
     )
     return next_state, FillResult(True, "accepted", fee=fee, notional=notional)
+

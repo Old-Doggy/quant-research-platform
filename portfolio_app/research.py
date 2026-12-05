@@ -7,7 +7,7 @@ import math
 import pandas as pd
 
 from .research_manifest import build_run_manifest
-from .research_integrity import audit_research_input
+from .research_integrity import IntegrityViolation, audit_research_input
 
 from portfolio_app.backtest import run_backtest
 from portfolio_app.data import build_data_quality_report
@@ -22,6 +22,39 @@ class SingleStockResearchResult:
     diagnostics: dict[str, Any]
     trade_events: list[dict[str, object]]
     strategy_config: dict[str, object]
+
+
+def audit_strategy_input(frame: pd.DataFrame, strategy_key: str) -> dict[str, Any]:
+    fields = build_strategy_config(strategy_key)["required_features"]
+    if not {"roe", "pb"}.intersection(fields):
+        return audit_research_input(frame, feature_fields=fields)
+
+    timing = frame.copy(deep=False)
+    for column in ["ann_date", "available_at", "feature_available_at",
+                   "decision_at", "trade_date", *(f"{field}_available_at" for field in fields)]:
+        if column not in timing:
+            continue
+        # Vendor YYYYMMDD integers are calendar dates, never Unix nanoseconds.
+        compact = timing[column].astype(str).str.fullmatch(r"[0-9]{8}")
+        if compact.any():
+            values = timing[column].astype(object)
+            values.loc[compact] = pd.to_datetime(values.loc[compact].astype(str), format="%Y%m%d")
+            timing[column] = values
+    if "decision_at" in timing and "trade_date" in timing:
+        # These engines decide on trade_date. A supplied timestamp cannot move
+        # that decision to a later session to make a future feature eligible.
+        decision_days = timing["decision_at"].map(lambda value: pd.Timestamp(value).date())
+        trade_days = timing["trade_date"].map(lambda value: pd.Timestamp(value).date())
+        if (decision_days > trade_days).any():
+            raise IntegrityViolation("决策时点晚于策略决策日")
+    integrity = audit_research_input(timing, feature_fields=fields)
+    if "ann_date" in timing:
+        if timing["ann_date"].isna().any():
+            raise IntegrityViolation("财务公告日期缺失，无法核验")
+        # Check the announcement independently of the field's declared availability.
+        audit_research_input(timing.assign(available_at=timing["ann_date"]), feature_fields=fields)
+        integrity["checked_fields"].append("ann_date")
+    return integrity
 
 
 def build_research_diagnostics_frame(result: SingleStockResearchResult) -> pd.DataFrame:
@@ -92,7 +125,7 @@ def run_portfolio_research(
     if not math.isfinite(transaction_cost) or transaction_cost < 0:
         raise ValueError("transaction_cost must be non-negative")
     weights, cash_weight = _normalize_portfolio_weights(frames, target_weights, cash_weight, missing_leg_policy)
-    integrity = {symbol: audit_research_input(frame) for symbol, frame in frames.items()}
+    integrity = {symbol: audit_strategy_input(frame, strategy_key) for symbol, frame in frames.items()}
     signalled_results: dict[str, pd.DataFrame] = {}
     events: list[dict[str, object]] = []
     for symbol, leg_frame in frames.items():
@@ -214,7 +247,7 @@ def run_single_stock_research(
 
     if token:
         token.report(.1, 'preflight')
-    integrity = audit_research_input(frame)
+    integrity = audit_strategy_input(frame, strategy_key)
     normalized_params = normalize_strategy_params(strategy_key, params)
     source = frame.copy()
     source["trade_date"] = pd.to_datetime(source["trade_date"], errors="coerce")

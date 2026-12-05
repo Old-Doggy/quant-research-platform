@@ -46,3 +46,4 @@ def render_model_section(model_id, section, *, language='zh'):
                        'Current training code describes the architecture; checkpoint identity follows the historical run record.')
         help_link('说明来源' if zh else 'Source references', sources,
                   key=f'model_notes_sources_{model_id}_{language}')
+

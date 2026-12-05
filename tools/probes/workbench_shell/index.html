@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quant Workbench Shell Prototype</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shell.css">
+</head>
+<body>
+  <div class="shell" data-shell-state="seeded_demo">
+    <header class="topbar">
+      <button class="brand-button" type="button" aria-label="打开或收起导航" data-action="toggle-nav">
+        <span class="brand-mark" aria-hidden="true">Q</span>
+        <span class="brand-copy"><strong>Quant Workbench</strong><small>Research workspace</small></span>
+      </button>
+      <div class="topbar-status" aria-label="当前工作台状态">
+        <span class="status-chip"><i class="status-dot" aria-hidden="true"></i><span>演示数据</span><small>Seeded demo</small></span>
+        <span class="status-chip"><span>截止 2026-02-27</span><small>As of date</small></span>
+        <span class="status-chip status-draft"><span>草案</span><small>Draft</small></span>
+      </div>
+      <button class="icon-button mobile-settings" type="button" aria-label="打开设置" title="设置" data-action="toggle-inspector">⚙</button>
+    </header>
+    <div class="mobile-page-select">
+      <label for="mobile-page">工作区</label>
+      <select id="mobile-page" aria-label="选择工作区">
+        <option value="watchlist">看盘 / Watchlist</option>
+        <option value="factors">因子 / Factors</option>
+        <option value="strategies">策略 / Strategies</option>
+        <option value="portfolio">组合 / Portfolio</option>
+        <option value="data">数据 / Data</option>
+        <option value="experiments">实验 / Experiments</option>
+        <option value="showcase">作品 / Showcase</option>
+      </select>
+    </div>
+    <div class="contextbar">
+      <div><span class="eyebrow">当前工作区 / Workspace</span><strong id="page-title">看盘</strong></div>
+      <div class="context-controls"><button class="text-button" type="button" data-action="toggle-context">最近访问</button><button class="icon-button" type="button" aria-label="打开筛选" title="筛选">⌕</button></div>
+    </div>
+    <div class="workspace">
+      <nav class="primary-nav" aria-label="一级导航">
+        <div class="nav-label">工作区 / Workspaces</div>
+        <div class="nav-list">
+          <button class="nav-item active" type="button" data-page="watchlist"><span class="nav-icon">◫</span><span>看盘</span><small>Watchlist</small></button>
+          <button class="nav-item" type="button" data-page="factors"><span class="nav-icon">⌁</span><span>因子</span><small>Factors</small></button>
+          <button class="nav-item" type="button" data-page="strategies"><span class="nav-icon">◌</span><span>策略</span><small>Strategies</small></button>
+          <button class="nav-item" type="button" data-page="portfolio"><span class="nav-icon">▱</span><span>组合</span><small>Portfolio</small></button>
+          <button class="nav-item" type="button" data-page="data"><span class="nav-icon">▤</span><span>数据</span><small>Data</small></button>
+          <button class="nav-item" type="button" data-page="experiments"><span class="nav-icon">◇</span><span>实验</span><small>Experiments</small></button>
+          <button class="nav-item" type="button" data-page="showcase"><span class="nav-icon">▣</span><span>作品</span><small>Showcase</small></button>
+        </div>
+        <div class="nav-footer"><span class="status-pill ready">READY</span><span>seeded demo</span></div>
+      </nav>
+      <aside class="context-panel" aria-label="上下文列表">
+        <div class="panel-heading"><div><span class="eyebrow">自选 / Watchlist</span><strong>关注标的</strong></div><button class="icon-button" type="button" aria-label="收起上下文列表" title="收起" data-action="toggle-context">‹</button></div>
+        <label class="search"><span aria-hidden="true">⌕</span><input type="search" placeholder="搜索代码或名称" aria-label="搜索代码或名称"></label>
+        <button class="watch-row selected" type="button"><span><strong>DEMO</strong><small>Seeded trend</small></span><span class="watch-price">102.40<small class="up-text">+1.28%</small></span></button>
+        <button class="watch-row" type="button"><span><strong>DEMO_MR</strong><small>Mean reversion</small></span><span class="watch-price">98.70<small>—</small></span></button>
+        <div class="panel-note"><span class="status-pill pending">PENDING</span><p>真实行情与研究结果将在后续阶段接入。</p></div>
+      </aside>
+      <main class="main-panel">
+        <div class="main-heading"><div><span class="eyebrow">Seeded demo · 日线 / Daily</span><h1 id="instrument-title">DEMO <small>示例标的</small></h1></div><div class="main-actions"><button class="text-button" type="button" data-action="toggle-inspector">检查器</button><button class="primary-button" type="button" data-action="run-demo">运行演示</button></div></div>
+        <section class="quote-strip" aria-label="行情摘要"><div><span>最新收盘</span><strong>102.40</strong></div><div><span>区间涨跌</span><strong class="up-text">+4.82%</strong></div><div><span>数据状态</span><strong><span class="status-pill ready">READY</span></strong></div><div><span>执行状态</span><strong><span class="status-pill draft">DRAFT</span></strong></div></section>
+        <section class="chart-placeholder" aria-label="演示图表区域"><div class="chart-grid"></div><div class="chart-label"><span class="status-pill ready">SEED</span><strong>看盘主工作区</strong><p>K线、成交量与指标将在后续原型阶段接入。</p></div><div class="fake-line"></div></section>
+        <div class="lower-tabs"><button class="tab active" type="button">行情摘要</button><button class="tab" type="button">事件</button><button class="tab" type="button">数据质量</button></div>
+      </main>
+      <aside class="inspector-panel" aria-label="检查器"><div class="panel-heading"><div><span class="eyebrow">检查器 / Inspector</span><strong>当前上下文</strong></div><button class="icon-button" type="button" aria-label="收起检查器" title="收起" data-action="toggle-inspector">›</button></div><dl><div><dt>数据模式</dt><dd>Seeded demo</dd></div><div><dt>截止日期</dt><dd>2026-02-27</dd></div><div><dt>研究状态</dt><dd><span class="status-pill ready">READY</span></dd></div><div><dt>实时行情</dt><dd><span class="status-pill blocked">DATA_BLOCKED</span></dd></div></dl><div class="panel-note"><span class="status-pill blocked">DATA_BLOCKED</span><p>本原型不读取本地数据，也不声称提供实时行情。</p></div></aside>
+    </div>
+  </div>
+  <script src="shell.js"></script>
+</body>
+</html>

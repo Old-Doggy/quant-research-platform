@@ -1,0 +1,2 @@
+model,evidence_case,asset_scope,status,status_label,period,annual_return,sharpe,max_drawdown,cost_assumption,source,limitations
+model4,t_minus_1_next_open_cost_x2,合成资产,validated_with_limitations,时点复核,2023-01-01 至 2025-12-31,0.08,1.20,-0.12,双倍成本,curated research summary,合成夹具

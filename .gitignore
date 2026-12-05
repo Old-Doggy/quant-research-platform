@@ -1,20 +1,134 @@
-.venv*/
+# Python/runtime caches
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.playwright-cli/
+pytest-cache-files-*/
+quant_runtime/pytest_tmp_root/
+tests/_pytest_tmp*/
+
+# Local scratch and repro workspaces
+.tmp*/
+tmp*/
+*.tmp
+*.bak
+temp/
+涓存椂淇濆瓨/
+临时保存/
+
+# Local runtime state, broker snapshots, logs, backups, and secrets
+data/capital_controller_runtime/*
+!data/capital_controller_runtime/.gitkeep
+!data/capital_controller_runtime/local_shadow/
+data/capital_controller_runtime/local_shadow/*
+!data/capital_controller_runtime/local_shadow/shadow_config.json
+data/**/tushare.local.json
+*.local.json
+*.local.env
 .env
 .env.*
 !.env.example
-.streamlit/secrets.toml
-*.local.json
-*.local.env
-data/
-output/
-*.parquet
+.local_state/
+configs/**/*.local.env
+configs/**/*.local.json
+configs/**/secrets/
+secrets/
+runtime_secrets.py
+*.log
 *.sqlite3
 *.db
-*.log
+
+# Large generated datasets and model artifacts
+data/raw/
+data/cache/
+data/downloads/
+data/market_cache/
+data/vendor/
+data/tmp/
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.joblib
+*.npy
+*.npz
+*.onnx
+*.pt
+*.pth
+*.pkl
+*.ckpt
+.model*_cache/
+data/**/*.parquet
+data/**/*.feather
+data/**/*.h5
+data/**/*.hdf5
+data/**/*.pth
+data/**/*.pt
+data/**/*.ckpt
+data/**/model*_cache/
+data/**/output/
+data/model*_heartbeat.json
+data/model*_state.json
+data/model*_live_ensemble.json
+data/global_budget_lock.json
+data/global_position_registry.json
+data/temp_cache_*
+
+# Runtime exchange folders
+runtime_io/*
+!runtime_io/README.md
+
+# Generated reports and backtest outputs
+**/output/
+**/outputs/
+**/logs/
+**/backtest_results/
+**/release_packages/
 *.zip
-.DS_Store
-Thumbs.db
+*.7z
+*.rar
+
+# Local archives and backups
+stock_pool_validation_archive_*/
+_archive/
+_backups/
+
+# IDE/editor local files
+.idea/
+.vscode/
+.claude/
+
+# Workbench test and scratch workspaces
+.pytest_temp_*/
+Python_projectquant.pytest_temp_*/
+test-results/
+.playwright-cli/
+/quant_runtime/
+/quant_panel_reproduce_v1/
+
+# Workbench release archives and local data
+/release/
+/runtime_io/
+/public_evidence/
+/data/
+
+# Workbench frontend caches and Playwright reports
+/web/.vite/
+/web/playwright-report/
+
+# Local audit snapshots and generated exports
+/docs/visual/assets/baseline/
+/docs/visual/assets/archive-pre-fe-v2/
+/docs/visual/assets/archive-pre-fe-v3/
+/docs/design-research/2026-11-11/参考图册.html
+/experiments/ashare_five_model_strict/.vendor/
+/experiments/ashare_five_model_strict/audit_output/
+/experiments/ashare_five_model_strict/supplement_output/
+/.tmp_stage24_02_local.err
+docs/visual/assets/
+
+# Local design assets and experimental workspaces
+/docs/assets/
+/docs/design-demos/
+/docs/design-research/
+/experiments/
+/demos/

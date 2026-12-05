@@ -1,0 +1,3 @@
+model,evidence_case,asset_scope,status,status_label,period,annual_return,sharpe,max_drawdown,cost_assumption,source,limitations
+model1,base,合成资产,validated,基线成本,2023-01-01 至 2025-12-31,0.1989598274,1.31,-0.13,基线成本,curated research summary,合成夹具
+model1,cost_x2,合成资产,validated,2 倍成本,2023-01-01 至 2025-12-31,0.1254034042,1.02,-0.17,双倍成本,curated research summary,合成夹具

@@ -184,7 +184,18 @@ def compute_basic_factors(frame: pd.DataFrame, factor_ids: set[str] | None = Non
     rolling_high20 = _group_rolling(result, "high", 20, "max")
     range_width = (rolling_high20 - rolling_low20).replace(0, np.nan)
     result["range_position_20d"] = (close - rolling_low20) / range_width
-    result["illiquidity"] = result["return_1d"].abs() / amount.replace(0, np.nan)
+    if "basic.illiquidity" in selected_ids:
+        # The local catalog stores thousand yuan. Imported/legacy frames use yuan
+        # unless they explicitly declare a different supported amount unit.
+        source = (frame.attrs.get("research_dataset") or {}).get("source_kind")
+        default_unit = "thousand_yuan" if source == "local_market" else "yuan"
+        unit = frame.attrs.get("amount_unit", default_unit)
+        if unit == "thousand_yuan":
+            amount = amount * 1000
+        elif unit != "yuan":
+            raise FactorComputeError("amount_unit must be yuan or thousand_yuan")
+        result["illiquidity"] = result["return_1d"].abs() / amount.replace(0, np.nan)
+        result.attrs["illiquidity_unit"] = "return_per_yuan"
 
     duplicate_keys = result.duplicated(["symbol", "trade_date"], keep=False)
     if duplicate_keys.any():

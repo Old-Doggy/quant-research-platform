@@ -110,3 +110,4 @@ def run_stage28_truth_exit() -> dict[str, Any]:
         "dividend_reconciles_cash": dividend["cash_credit"] == 50.0 and dividend_state.cash == 1_050.0,
     }
     return {"fixture_kind": "stage28_offline_truth_fixture", "checks": checks, "jump_return": jump_return}
+

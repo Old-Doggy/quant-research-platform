@@ -249,3 +249,4 @@ def test_capacity_rejects_unknown_volume_and_invalid_lot_without_rounding() -> N
     )
     assert result.orders[0]["filled_quantity"] == 0
     assert result.orders[0]["reason"] == "invalid_lot"
+

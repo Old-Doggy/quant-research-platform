@@ -403,7 +403,7 @@ def render_strategy_showcase_card(card: dict[str, object], *, expanded: bool = F
                 st.caption(f"暂不可用：{artifact['label']}")
 
 
-st.set_page_config(page_title="量化研究与可视化平台", page_icon="Q", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="量化研究台 · Quant Research", page_icon="Q", layout="wide", initial_sidebar_state="expanded")
 
 
 @st.cache_data(show_spinner=False)
@@ -1584,3 +1584,4 @@ if __name__ == "__main__":
     except Exception as exc:
         show_safe_error(exc)
         st.info('可从侧栏返回原工作区；已完成结果保留在当前会话。')
+

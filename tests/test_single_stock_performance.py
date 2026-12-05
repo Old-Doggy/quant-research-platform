@@ -93,3 +93,28 @@ def test_first_return_can_be_missing_but_later_return_gaps_are_rejected():
     frame.loc[2, "return"] = float("nan")
     with pytest.raises(PerformanceContractError, match="return"):
         build_single_stock_performance(frame, transaction_cost=0.0)
+
+
+
+@pytest.mark.parametrize(("slippage_bps", "expected_cost"), [(5, 0.003), (10, 0.004)])
+def test_performance_cost_includes_recorded_slippage(slippage_bps, expected_cost):
+    from portfolio_app.backtest import run_backtest
+
+    bars = pd.DataFrame({
+        "trade_date": pd.date_range("2026-01-05", periods=4),
+        "symbol": "AUDIT",
+        "close": [100.0, 102.0, 103.0, 101.0],
+        "signal": [1, 1, 0, 0],
+    })
+    bars["return"] = bars["close"].pct_change()
+    result, top = run_backtest(
+        bars, transaction_cost=0.001, slippage_bps=slippage_bps, execution_policy="next_day_close"
+    )
+    performance = build_single_stock_performance(result, transaction_cost=0.001)
+
+    assert top["total_cost"] == pytest.approx(expected_cost, abs=1e-12, rel=0)
+    assert performance["metrics"]["total_cost"] == pytest.approx(expected_cost, abs=1e-12, rel=0)
+    assert sum(row["daily_cost"] for row in performance["curve"]) == pytest.approx(
+        top["transaction_cost_total"] + top["slippage_total"], abs=1e-12, rel=0
+    )
+    assert performance["metrics"]["total_return"] == top["total_return"]

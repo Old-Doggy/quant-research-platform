@@ -201,3 +201,4 @@ def evaluate_position_rules(
     result["reason_code"] = reasons
     result["executable"] = pd.Series(executable, dtype=object)
     return result
+

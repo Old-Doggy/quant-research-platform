@@ -93,7 +93,7 @@ class ResearchRunner:
         self.last_success = None
         self.reports = ErrorReports()
 
-    def start(self, key, compute):
+    def start(self, key, compute, *, run_id=None, kind=None):
         with self._lock:
             if self._task['status'] == 'running':
                 raise RuntimeError('a research task is already running')
@@ -101,7 +101,7 @@ class ResearchRunner:
             self._value = None
             task_id = uuid.uuid4().hex
             self._task = dict(task_id=task_id, status='running', started=time.monotonic(),
-                              elapsed=0., cache_hit=False, error=None)
+                              elapsed=0., cache_hit=False, error=None, run_id=run_id, kind=kind)
             if self.journal:
                 try:
                     self.journal.begin(task_id, key.key_id)
@@ -110,7 +110,7 @@ class ResearchRunner:
                     self._task.update(status='failed', error=failure['message'], failure=failure)
                     return task_id
             try:
-                Thread(target=self._work, args=(task_id, key, compute, self._token), daemon=True).start()
+                Thread(target=self._work, args=(task_id, key, compute, self._token, run_id, kind), daemon=True).start()
             except Exception as exc:
                 failure = self.reports.capture(exc)
                 self._task.update(status='failed', error=failure['message'], failure=failure)
@@ -121,7 +121,7 @@ class ResearchRunner:
                         pass
             return task_id
 
-    def _work(self, task_id, key, compute, token):
+    def _work(self, task_id, key, compute, token, run_id=None, kind=None):
         try:
             token.report(.02, 'lookup')
             cached = self.cache.lookup(key)
@@ -143,6 +143,15 @@ class ResearchRunner:
                 self.last_success = retained
                 self._task.update(status='succeeded', cache_hit=result.cache_hit,
                                   elapsed=time.monotonic() - self._task['started'])
+                try:
+                    from api.services.run_store import RunStore
+                    from api.services.run_context import extract_context
+                    RunStore().save(run_id or retained.get('run_id') or task_id, kind=kind or 'unknown',
+                                    payload=retained,
+                                    context={**extract_context(retained), 'duration_ms': self._task['elapsed'] * 1000})
+                except Exception:
+                    import logging
+                    logging.getLogger(__name__).warning('Web run persistence unavailable', exc_info=True)
         except Exception as exc:
             status = 'cancelled' if isinstance(exc, ResearchCancelled) else 'failed'
             failure = None if status == 'cancelled' else self.reports.capture(exc)

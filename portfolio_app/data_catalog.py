@@ -162,7 +162,7 @@ def write_dataset_manifest(path: str | Path, manifest: DatasetManifest, quality:
     destination.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
 
-def _read_import_frame(file_object: str | Path | BinaryIO) -> tuple[pd.DataFrame, int]:
+def _read_import_frame(file_object: str | Path | BinaryIO, *, max_file_bytes: int = 64 * 1024 * 1024) -> tuple[pd.DataFrame, int]:
     source = getattr(file_object, "name", str(file_object))
     suffix = Path(str(source)).suffix.lower()
     original_position = file_object.tell() if hasattr(file_object, "tell") else None
@@ -175,8 +175,8 @@ def _read_import_frame(file_object: str | Path | BinaryIO) -> tuple[pd.DataFrame
             file_object.seek(0, 2)
             size = file_object.tell()
             file_object.seek(0)
-        if size > 64 * 1024 * 1024:
-            raise ValueError('import exceeds 64 MiB file limit')
+        if size > max_file_bytes:
+            raise ValueError(f'import exceeds {max_file_bytes // (1024 * 1024)} MiB file limit')
         if suffix in {'.parquet', '.pq'}:
             import pyarrow.parquet as pq
             metadata = pq.ParquetFile(file_object).metadata
@@ -191,7 +191,8 @@ def _read_import_frame(file_object: str | Path | BinaryIO) -> tuple[pd.DataFrame
             if hasattr(file_object, 'seek'):
                 file_object.seek(0)
         raw = pd.read_parquet(file_object) if suffix in {".parquet", ".pq"} else (
-            pd.read_excel(file_object, dtype=object, nrows=150001) if suffix in {".xlsx", ".xls"} else pd.read_csv(file_object, dtype=object, nrows=150001)
+            pd.read_excel(file_object, engine='xlrd' if suffix == '.xls' else 'openpyxl', dtype=object, nrows=150001)
+            if suffix in {'.xlsx', '.xls'} else pd.read_csv(file_object, dtype=object, nrows=150001)
         )
         if len(raw) > 150000 or raw.shape[1] > 128 or raw.memory_usage(index=True, deep=True).sum() > 96 * 1024 * 1024:
             raise ValueError('import exceeds table limits')
@@ -252,6 +253,7 @@ def preview_market_import(
     *,
     duplicate_policy: str = "reject",
     column_map: dict[str, str] | None = None,
+    max_file_bytes: int = 64 * 1024 * 1024,
 ) -> dict[str, object]:
     """Read, normalise and validate an import without mutating its source."""
     raw_rows = 0
@@ -260,10 +262,11 @@ def preview_market_import(
     quality: dict[str, object] = {}
     try:
         source = getattr(file_object, "name", str(file_object))
-        raw, raw_rows = _read_import_frame(file_object)
+        raw, raw_rows = _read_import_frame(file_object, max_file_bytes=max_file_bytes)
         prepared = _prepare_import_columns(raw, column_map)
         raw_duplicate_key_rows = _validate_import_source(prepared)
         frame = normalise_market_frame(prepared, source_name=str(source))
+        raw_duplicate_key_rows = max(raw_duplicate_key_rows, int(frame.attrs['normalization_audit']['removed_duplicate_rows']))
         if raw_duplicate_key_rows and duplicate_policy == 'keep_last':
             frame.attrs['normalization_audit']['duplicate_policy'] = 'keep_last_confirmed'
         quality = build_quality_summary(frame)

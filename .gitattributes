@@ -1,1 +1,17 @@
-* -text
+* text=auto
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.xlsx binary
+*.xls binary
+*.xmind binary
+*.parquet binary
+*.pth binary
+*.sqlite3 binary
+*.db binary
+
+# The reviewed evidence register checks the exact CSV bytes.
+/public_evidence/*.csv text eol=lf

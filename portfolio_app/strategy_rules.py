@@ -212,3 +212,4 @@ def evaluate_strategy_rules(rules: CompiledStrategyRules, frame: pd.DataFrame) -
     if dates.isna().any():
         raise RuleValidationError("trade_date contains invalid values")
     return pd.DataFrame({"buy": _evaluate(rules.buy.payload, frame), "sell": _evaluate(rules.sell.payload, frame)}, index=frame.index)
+

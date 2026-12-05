@@ -1,0 +1,97 @@
+.report {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+  color: var(--text);
+}
+.report > header, .report > section, .chartCard {
+  min-width: 0;
+  padding: var(--sp-4);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.report > header { padding: var(--sp-5); }
+.eyebrow { color: var(--primary); font-size: var(--fs-label); font-weight: 600; }
+.report h1 { font-size: var(--fs-page); margin-block: var(--sp-1) var(--sp-2); line-height: var(--lh-tight); }
+.report h2 { font-size: var(--fs-section); margin-block-end: var(--sp-2); }
+.report h3 { font-size: var(--fs-body); margin-block: var(--sp-1); }
+.report p, .report li { line-height: var(--lh-body); }
+.report pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-label); }
+.provenance details { padding-block: var(--sp-2); border-block-end: var(--stroke) solid var(--border); }
+.provenance summary { cursor: pointer; font-weight: 600; }
+.provenance dl { margin-block: var(--sp-2); }
+.provenance dl > div { display: grid; grid-template-columns: minmax(88px, auto) minmax(0, 1fr); gap: var(--sp-2); padding-block: var(--sp-1); }
+.provenance dt { color: var(--muted); }
+.provenance dd { margin: 0; overflow-wrap: anywhere; }
+.meta { color: var(--muted); overflow-wrap: anywhere; font-size: var(--fs-label); }
+.actions, .actionGroup, .share { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
+.actions { margin-block-start: var(--sp-4); gap: var(--sp-2) var(--sp-4); }
+.share input {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--stroke) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+.share button, .textLink, .download { font-size: var(--fs-label); font-weight: 600; }
+.share button { min-height: var(--control-height); color: var(--primary); border-color: transparent; }
+.share button:hover { background: var(--surface-2); }
+.textLink, .download { color: var(--primary); }
+.textLink:hover { text-decoration: underline; text-underline-offset: 2px; }
+.download {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: var(--sp-3);
+  border: var(--stroke) solid var(--primary);
+  border-radius: var(--radius-md);
+}
+.download:hover { background: var(--primary-weak); }
+.judgement {
+  padding: var(--sp-2) var(--sp-3);
+  border-inline-start: 2px solid var(--primary);
+  background: var(--surface-2);
+}
+.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-2); margin-block-start: var(--sp-3); }
+.metric { min-width: 0; padding: var(--sp-3); border: var(--stroke) solid var(--border); border-radius: var(--radius-md); }
+.evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.evidence .chartCard p { color: var(--muted); font-size: var(--fs-table); }
+.tableSection + .tableSection { margin-block-start: var(--sp-4); }
+.tableHeader { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); }
+.tableHint, .tableInfo { color: var(--muted); font-size: var(--fs-label); }
+.tableHint { display: none; }
+.report tbody tr { cursor: auto; }
+
+@media screen and (width < 1000px) {
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (width < 768px) {
+  .report > header { padding: var(--sp-4); }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .evidence { grid-template-columns: minmax(0, 1fr); }
+  .share button, .download, .actions .textLink { min-height: var(--touch-target); }
+  .actions .textLink { display: inline-flex; align-items: center; }
+  .tableHint { display: block; }
+}
+
+@page { size: A4; margin: 14mm; }
+@media print {
+  :global(body):has(.report) { background: var(--surface); color: var(--text); }
+  :global(#root):has(.report) > :global(header),
+  :global(#root):has(.report) :global(nav[aria-label="主导航"]),
+  :global(#root):has(.report) :global([class*="_context_"]),
+  .report button, .actions, .tableInfo, .tableHint { display: none !important; }
+  :global(main):has(.report) { padding: 0; max-width: none; background: var(--surface); }
+  .report { display: block; }
+  .report > header, .report > section { margin-block-end: var(--sp-2); padding: var(--sp-2); }
+  .report h2, .report h3 { break-after: avoid; }
+  .chartCard, .metric, .report tr { break-inside: avoid; }
+  .evidence { display: block; }
+  .evidence .chartCard { margin-block-end: var(--sp-2); }
+  .report table, .report td, .report th { white-space: normal; overflow-wrap: anywhere; }
+  .report thead { display: table-header-group; }
+}

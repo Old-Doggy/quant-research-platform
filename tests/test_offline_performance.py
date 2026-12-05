@@ -76,3 +76,4 @@ def test_stage28_truth_exit_covers_rejection_partial_fill_fee_dividend_and_jump(
     assert report["checks"]["rejected_fill_preserves_state"] is True
     assert report["checks"]["partial_fill_has_remaining"] is True
     assert report["checks"]["dividend_reconciles_cash"] is True
+

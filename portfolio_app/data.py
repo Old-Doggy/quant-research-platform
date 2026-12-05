@@ -249,4 +249,6 @@ def load_local_symbol(data_root: str | Path, symbol: str, adjusted: str = "qfq")
     path = Path(data_root) / f"daily_{adjusted}_merged" / f"{symbol}.parquet"
     if not path.exists():
         raise FileNotFoundError(f"Local symbol data not found: {path}")
-    return read_market_file(path)
+    frame = read_market_file(path)
+    frame.attrs["amount_unit"] = "thousand_yuan"
+    return frame

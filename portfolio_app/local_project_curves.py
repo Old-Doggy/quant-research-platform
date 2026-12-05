@@ -1,7 +1,6 @@
 """Daily historical research results for the local project detail view only."""
 from hashlib import sha256
 from io import BytesIO
-import json
 from pathlib import Path
 
 import numpy as np
@@ -33,25 +32,6 @@ def validate_curve(frame, date, *, nav=None, returns=None, initial_value=None):
 
 
 def load_project_curve(root, model_id, layer):
-    # Published bundles contain aggregate results; private source trees are optional.
-    if model_id not in {f'model{i}' for i in range(1, 8)} or not layer.replace('_', '').isalnum():
-        return dict(status='unavailable', points=[], source='', sha256='')
-    published = Path(root) / 'public_evidence' / 'curves' / f'{model_id}--{layer}.json'
-    if published.is_file():
-        try:
-            content = published.read_bytes()
-            record = json.loads(content)
-            if record['model'] != model_id or record['scenario'] != layer:
-                raise ValueError('Curve identifier mismatch')
-            frame = pd.DataFrame(record['points'])
-            checked = validate_curve(frame, 'date', nav='value', initial_value=1.)
-            if not np.allclose(frame.drawdown, [p['drawdown'] for p in checked], atol=1e-12):
-                raise ValueError('Published drawdown mismatch')
-            return dict(status='available', points=checked, source=published.name,
-                        sha256=sha256(content).hexdigest(), first_day_included=True,
-                        **({'metrics': record['metrics']} if 'metrics' in record else {}))
-        except (ValueError, KeyError, TypeError, OSError):
-            return dict(status='missing_or_invalid', points=[], source='', sha256='')
     """Explicit model/scenario mapping; never substitute a different cost or run."""
     base = 'data/output/'
     specs = {

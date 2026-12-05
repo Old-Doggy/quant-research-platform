@@ -106,3 +106,4 @@ def test_sellable_quantity_rejects_unknown_asset_rule_and_over_sale() -> None:
     )
     assert over.allowed is False
     assert over.reason == "insufficient_position"
+

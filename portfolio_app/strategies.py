@@ -119,8 +119,9 @@ def add_features(frame: pd.DataFrame, params: dict[str, object] | None = None) -
     momentum_window = int(params.get("momentum_window", 60))
     result["ma20"] = moving_average(close, fast_window, min_periods=max(5, fast_window // 4))
     result["ma60"] = moving_average(close, slow_window, min_periods=max(10, slow_window // 4))
-    result["rolling_std20"] = close.rolling(lookback_window, min_periods=max(5, lookback_window // 4)).std()
-    result["zscore20"] = (close - result["ma20"]) / result["rolling_std20"].replace(0, np.nan)
+    lookback = close.rolling(lookback_window, min_periods=max(5, lookback_window // 4))
+    result["rolling_std20"] = lookback.std(ddof=1)
+    result["zscore20"] = (close - lookback.mean()) / result["rolling_std20"].replace(0, np.nan)
     result["rsi14"] = rsi(close, 14)
     result["ret20"] = rate_of_change(close, 20) / 100
     result["ret60"] = rate_of_change(close, momentum_window) / 100

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 import math
 from typing import Any, Iterable, Mapping
 
 import pandas as pd
+
+from .corporate_actions import day_label
 
 
 class PortfolioAccountingError(ValueError):
@@ -70,6 +73,118 @@ def _fill(fill: Mapping[str, Any], dates: tuple[str, ...], seen: set[str]) -> di
             "quantity": quantity, "price": _finite(fill.get("price"), "fill price", positive=True),
             "fee": _finite(fill.get("fee", 0), "fill fee", non_negative=True),
             "leg": str(fill.get("leg", "")).strip() or symbol}
+
+
+def apply_corporate_actions(cash, positions, events, prev_shares, price=None):
+    """Apply an interval's entitlements using the previous observed close holdings."""
+    updated = dict(positions)
+    postings = []
+    for event in sorted(events, key=lambda row: row["ex_date"]):
+        symbol = event["ts_code"]
+        entitled = prev_shares.get(symbol, 0)
+        cash_per_share = _finite(event["cash_div_tax"], "cash_div_tax", non_negative=True)
+        ratio = _finite(event["stk_div"], "stk_div", non_negative=True)
+        if not entitled:
+            continue
+        before = updated.get(symbol, 0)
+        extra = entitled * Decimal(str(ratio))
+        after = before + int(extra)
+        credit = float(entitled * Decimal(str(cash_per_share)))
+        cash += credit
+        updated[symbol] = after
+        postings.append(dict(
+            symbol=symbol, effective_at=day_label(event["ex_date"]),
+            posted_at=day_label(event["posted_at"]), pay_date=event.get("pay_date"),
+            entitled_shares=entitled, shares_before=before, shares_after=after,
+            shares_added=after - before, fraction_dropped=float(extra - int(extra)),
+            cash_credit=credit, cash_div_tax=cash_per_share, stk_div=ratio,
+        ))
+    return cash, updated, postings
+
+
+def assert_pit_nav(nav, cash, positions, closes, date):
+    """Reconcile observed close NAV independently of action-day price moves."""
+    expected = math.fsum([cash, *(quantity * closes[symbol] for symbol, quantity in positions.items())])
+    if not math.isfinite(nav) or nav <= 0 or not math.isclose(nav, expected, rel_tol=0, abs_tol=1e-8):
+        raise PortfolioAccountingError(f"NAV does not reconcile on {date}")
+
+
+def build_pit_accounting(*, dates, prices, fills, postings, initial_cash):
+    """Replay workspace fills plus opening action entries with one leg per symbol."""
+    dates = _date_table(dates)
+    trades = {date: [] for date in dates}
+    actions = {date: [] for date in dates}
+    seen = set()
+    for fill in fills:
+        row = _fill(fill, dates, seen)
+        if row["symbol"] != row["leg"]:
+            raise PortfolioAccountingError("PIT workspace requires one leg per symbol")
+        trades[row["fill_date"]].append(row)
+    for posting in postings:
+        actions[posting["posted_at"]].append(posting)
+
+    cash = previous_nav = initial_cash
+    positions, previous_values, pnl = {}, {}, {}
+    rows, contributions, marks = [], [], []
+    for date in dates:
+        flows = {}
+        for posting in actions[date]:
+            symbol = posting["symbol"]
+            if positions.get(symbol, 0) != posting["shares_before"]:
+                raise PortfolioAccountingError(f"corporate action position mismatch on {date}: {symbol}")
+            positions[symbol] = posting["shares_after"]
+            credit = posting["cash_credit"]
+            cash += credit
+            flows[symbol] = flows.get(symbol, 0.) + credit
+        fees = turnover = 0.
+        for trade in trades[date]:
+            symbol = trade["symbol"]
+            quantity = trade["quantity"] * (1 if trade["side"] == "BUY" else -1)
+            notional = quantity * trade["price"]
+            fees += trade["fee"]
+            turnover += abs(notional)
+            cash -= notional + trade["fee"]
+            positions[symbol] = positions.get(symbol, 0) + quantity
+            if cash < -1e-8 or positions[symbol] < 0:
+                raise PortfolioAccountingError(f"unfunded PIT fill {trade['fill_id']}")
+            flows[symbol] = flows.get(symbol, 0.) - notional
+
+        closes = {symbol: _price(prices, symbol, date) for symbol in positions}
+        values = {symbol: quantity * closes[symbol] for symbol, quantity in positions.items()}
+        positions_value = sum(values.values())
+        nav = cash + positions_value
+        assert_pit_nav(nav, cash, positions, closes, date)
+        daily_return = (nav - previous_nav) / previous_nav
+        attributed = -fees
+        for symbol, value in values.items():
+            delta = value - previous_values.get(symbol, 0.) + flows.get(symbol, 0.)
+            attributed += delta
+            pnl[symbol] = pnl.get(symbol, 0.) + delta
+            if abs(delta) > 1e-15:
+                contributions.append(dict(trade_date=date, symbol=symbol, pnl=pnl[symbol],
+                                          contribution=delta / previous_nav, kind="symbol"))
+            if positions[symbol]:
+                marks.append(dict(trade_date=date, symbol=symbol, quantity=positions[symbol],
+                                  close=closes[symbol], market_value=value))
+        if not math.isclose(attributed / previous_nav, daily_return, rel_tol=0, abs_tol=1e-8):
+            raise PortfolioAccountingError(f"PIT attribution does not reconcile on {date}")
+        rows.append(dict(
+            trade_date=date, cash=cash, positions_value=positions_value, nav=nav, daily_return=daily_return,
+            cash_weight=cash / nav, gross_exposure=positions_value / nav, net_exposure=positions_value / nav,
+            turnover_notional=turnover, turnover=turnover / previous_nav, cost=fees,
+            cash_contribution=0., cash_pnl=0., cost_contribution=-fees / previous_nav,
+            benchmark_return=math.nan, cash_return=math.nan, factor_residual_pnl=math.nan,
+            factor_residual_contribution=math.nan, reconciliation_delta=nav - cash - positions_value,
+        ))
+        previous_values, previous_nav = values, nav
+    ledger = pd.DataFrame(rows)
+    symbols = pd.DataFrame(contributions, columns=["trade_date", "symbol", "pnl", "contribution", "kind"])
+    legs = symbols.drop(columns="kind").rename(columns={"symbol": "leg"})
+    factors = pd.DataFrame(columns=["trade_date", "factor", "pnl", "contribution"])
+    diagnostics = dict(nav_status="reconciled", contribution_status="reconciled", factor_status="unavailable",
+                       factor_source=None, benchmark_status="unavailable")
+    risk = _risk(ledger, positions, prices, 252, None, None, False)
+    return PortfolioAccountingResult(ledger, symbols, legs, factors, risk, diagnostics), marks
 
 
 def build_portfolio_accounting(

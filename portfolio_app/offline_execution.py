@@ -313,3 +313,4 @@ def transition_order(order: OfflineOrder, action: str, *, quantity: int | None =
             raise OfflineExecutionError("only active orders can be cancelled")
         return replace(order, status=OrderStatus.CANCELLED, reason=_text(reason, "cancel reason"), event_ids=(*order.event_ids, f"cancel-{order.order_id}"))
     raise OfflineExecutionError("unknown order transition")
+

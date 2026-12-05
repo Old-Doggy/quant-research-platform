@@ -149,3 +149,31 @@ def test_selected_factor_uses_only_its_declared_input_fields() -> None:
 
     assert price_result.loc[20, "return_20d"] == pytest.approx(price_only.loc[20, "close"] / price_only.loc[0, "close"] - 1)
     assert volume_result.loc[20, "volume_ratio_20d"] == pytest.approx(volume_only.loc[20, "vol"] / volume_only.loc[1:20, "vol"].mean())
+
+
+def test_amihud_normalizes_local_thousand_yuan_to_yuan(tmp_path):
+    from portfolio_app.data import load_local_symbol
+
+    directory = tmp_path / "daily_raw_merged"
+    directory.mkdir()
+    bars = pd.DataFrame({
+        "trade_date": ["20261126", "20261127"],
+        "symbol": "600519.SH",
+        "open": [1469.0, 1472.36],
+        "high": [1469.0, 1472.36],
+        "low": [1469.0, 1472.36],
+        "close": [1469.0, 1472.36],
+        "amount": [4747727.455, 5849112.431],
+    })
+    bars.to_parquet(directory / "600519.SH.parquet", index=False)
+    local = load_local_symbol(tmp_path, "600519.SH", adjusted="raw")
+    yuan = bars.assign(amount=bars["amount"] * 1000)
+    yuan.attrs["amount_unit"] = "yuan"
+
+    local_result = compute_basic_factors(local, {"basic.illiquidity"})
+    yuan_result = compute_basic_factors(yuan, {"basic.illiquidity"})
+
+    assert local_result.loc[1, "illiquidity"] == pytest.approx(3.910456978e-13, abs=1e-18, rel=0)
+    assert local_result["illiquidity"].equals(yuan_result["illiquidity"])
+    assert local.attrs["amount_unit"] == "thousand_yuan"
+    assert local_result.attrs["illiquidity_unit"] == "return_per_yuan"

@@ -1,0 +1,4 @@
+model,evidence_case,asset_scope,status,status_label,period,annual_return,sharpe,max_drawdown,cost_assumption,source,limitations
+model7,selection_validation,合成资产,validated,选型验证层,2023-01-01 至 2025-12-31,0.3033286626,1.40,-0.19,基线成本,curated research summary,合成选型验证
+model7,latest_local_backtest,合成资产,validated,最近本地回测,2023-06-01 至 2025-12-31,0.2889319904,1.32,-0.21,基线成本,curated research summary,合成回测
+model7,runtime_state,合成资产,runtime_only,运行状态层,合成历史快照,,,,不适用,curated research summary,合成运行状态无绩效

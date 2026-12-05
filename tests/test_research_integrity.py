@@ -74,3 +74,46 @@ def test_future_adjustment_and_group_declarations_cannot_be_hidden_in_attrs():
     frame.attrs['research_timing'] = {'group_basis': 'future_label'}
     with pytest.raises(IntegrityViolation, match='分组'):
         audit_research_input(frame)
+
+
+@pytest.mark.parametrize('entry', ['single', 'weighted_portfolio', 'shared_account'])
+def test_quality_momentum_requires_financial_availability_at_research_entry(entry):
+    from portfolio_app.offline_execution import ExecutionSpec
+    from portfolio_app.portfolio_recipe import PortfolioRecipe
+    from portfolio_app.portfolio_workspace import run_portfolio_workspace
+    from portfolio_app.research import run_portfolio_research, run_single_stock_research
+
+    frame = bars(35)
+    frame['trade_date'] = pd.bdate_range('2025-01-01', periods=len(frame))
+    frame = frame.assign(open=frame.close, high=frame.close, low=frame.close, roe=20., pb=2.)
+    inputs = dict(strategy_key='quality_momentum', params={'momentum_window': 20})
+
+    def run(data):
+        if entry == 'single':
+            return run_single_stock_research(data, **inputs).trade_events
+        if entry == 'weighted_portfolio':
+            return run_portfolio_research({'DEMO': data}, target_weights={'DEMO': 1.}, **inputs).trade_events
+        recipe = PortfolioRecipe.from_dict(dict(recipe_id='timing-test', target_weights={'DEMO': 1.},
+                                                cash_weight=0., lot_size=100))
+        spec = ExecutionSpec('next-close', 'close', 'next_close', 10, 0, 'cn_stock')
+        return run_portfolio_workspace({'DEMO': data}, recipe=recipe, spec=spec, **inputs).fills
+
+    future = pd.Timestamp('2026-01-05')
+    with pytest.raises(IntegrityViolation, match='缺少可用时点'):
+        run(frame)
+    with pytest.raises(IntegrityViolation, match='晚于决策'):
+        run(frame.assign(ann_date=future, feature_available_at=frame.trade_date))
+    with pytest.raises(IntegrityViolation, match='晚于决策'):
+        run(frame.assign(roe_available_at=20260105, pb_available_at=frame.trade_date))
+    with pytest.raises(IntegrityViolation, match='缺失'):
+        run(frame.assign(roe_available_at=pd.NaT, pb_available_at=frame.trade_date))
+    with pytest.raises(IntegrityViolation, match='决策时点晚于策略决策日'):
+        run(frame.assign(decision_at=future, roe_available_at=future, pb_available_at=future))
+
+    ready = frame.assign(ann_date='20241231', roe_available_at=pd.Timestamp('2024-12-31'),
+                         pb_available_at=frame.trade_date)
+    trades = [event for event in run(ready) if event.get('event_type', 'FILL') == 'FILL']
+    assert trades
+    first = trades[0]
+    assert first['decision_date'] == '2025-01-29'
+    assert (first.get('fill_date') or first['effective_date']) == '2025-01-30'

@@ -97,3 +97,4 @@ def test_preflight_blocks_failed_quality_or_missing_execution_columns():
     assert report.status is PreflightStatus.BLOCKED
     assert report.can_run is False
     assert any("columns" in reason for reason in report.reasons)
+

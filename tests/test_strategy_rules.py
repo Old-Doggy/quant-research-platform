@@ -115,3 +115,4 @@ def test_buy_and_sell_rules_are_required_and_cannot_be_implicitly_reused():
         compile_strategy_rules(None, {"type": "threshold", "field": "close", "operator": ">", "value": 1}, field_types=FIELDS)
     with pytest.raises(RuleValidationError, match="sell_rule"):
         compile_strategy_rules({"type": "threshold", "field": "close", "operator": ">", "value": 1}, None, field_types=FIELDS)
+

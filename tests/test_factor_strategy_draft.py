@@ -138,3 +138,4 @@ def test_m2_scale_demo_runs_and_small_or_constant_results_do_not_become_successf
     if constant_job.status.value == "succeeded":
         with pytest.raises(FactorResearchJobError, match="quality|constant|not suitable"):
             service.to_strategy_draft(constant_job.result)
+

@@ -1,5 +1,4 @@
-"""Start the complete local research platform."""
-import os
-os.environ.setdefault("PORTFOLIO_MODE", "local")
-from portfolio_app.local_app import main
+from portfolio_app.app import main
+
+
 main()

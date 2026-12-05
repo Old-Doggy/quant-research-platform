@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const output = resolve('../docs/visual/assets/step-m5')
+const feV3 = resolve('../docs/visual/assets/step-fe-v3')
+test('strategy report, sharing and print layout', async ({ page }) => {
+  const errors: string[] = []
+  const external: string[] = []
+  await page.setViewportSize({ width: 1440, height: 900 })
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.route('**/*', route => {
+    if (new URL(route.request().url()).hostname === '127.0.0.1') return route.continue()
+    external.push(route.request().url())
+    return route.abort()
+  })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    document.addEventListener('DOMContentLoaded', () => {
+      window.print = () => { document.body.dataset.printRequested = 'yes' }
+    })
+  })
+  expect((await page.goto('/reports/run-full-demo'))?.status()).toBe(200)
+  const report = page.getByRole('article', { name: '研究报告' })
+  await expect(report.getByRole('heading', { name: '趋势跟踪' })).toBeVisible()
+  await expect(report.getByRole('region', { name: '报告结论' }).locator('strong')).toHaveCount(6)
+  await expect(report.getByRole('region', { name: '报告证据' }).getByRole('heading', { level: 3 })).toHaveCount(4)
+  await expect(report.locator('.js-plotly-plot .main-svg').first()).toBeVisible()
+  await expect(report.locator('.js-plotly-plot')).toHaveCount(5)
+  const primary = report.getByRole('region', { name: '报告主图' }).locator('.js-plotly-plot').first()
+  await expect(primary).toBeVisible()
+  const primaryBox = await primary.boundingBox()
+  expect(Math.round(primaryBox?.height ?? 0)).toBe(380)
+  const standalone = await page.request.get('/api/runs/run-full-demo/report.html')
+  expect(standalone.status()).toBe(200)
+  expect(await standalone.text()).toContain('.primary{height:380px}')
+  mkdirSync(feV3, { recursive: true })
+  await page.screenshot({ path: resolve(feV3, 'report-primary-1440.png'), fullPage: true })
+  await expect(report.locator('tbody tr')).toHaveCount(10)
+  const provenance = report.getByRole('region', { name: '报告溯源' })
+  await expect(provenance.locator('details > summary')).toHaveText(['数据', '哈希', '产物', '校验'])
+  const artifacts = provenance.locator('details').filter({ has: page.locator('summary').getByText('产物', { exact: true }) })
+  await expect(artifacts).toHaveJSProperty('open', false)
+  await artifacts.locator('summary').click()
+  const artifactNames = await artifacts.locator('li > strong').allTextContents()
+  expect(artifactNames).toContain('run.json')
+  expect(artifactNames).toContain('result.json')
+  mkdirSync(output, { recursive: true })
+  await page.screenshot({ path: resolve(output, 'report-1440.png'), fullPage: true })
+
+  await report.getByRole('button', { name: '打印' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-print-requested', 'yes')
+  await report.getByRole('button', { name: '复制报告链接' }).click()
+  await expect(report.getByRole('textbox', { name: '报告链接' })).toHaveValue(/\/reports\/run-full-demo$/)
+
+  await page.setViewportSize({ width: 794, height: 1123 })
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByRole('navigation', { name: '主导航', includeHidden: true })).toBeHidden()
+  await expect(report.getByRole('button', { name: '打印', includeHidden: true })).toBeHidden()
+  await expect(report.getByRole('region', { name: '报告主图' })).toHaveCSS('break-inside', 'avoid')
+  await page.screenshot({ path: resolve(output, 'report-print.png'), fullPage: true })
+  expect(errors).toEqual([])
+  expect(external).toEqual([])
+})
+
+test('factor and portfolio report routes use their archived tables', async ({ page }) => {
+  for (const [id, table, count] of [['run-factor-demo', 'IC 明细', 10], ['run-portfolio-demo', '订单与拒单', 12]] as const) {
+    await page.goto(`/reports/${id}`)
+    const report = page.getByRole('article', { name: '研究报告' })
+    await expect(report.getByRole('heading', { name: table, exact: true })).toBeVisible()
+    await expect(report.locator('tbody tr')).toHaveCount(count)
+    await expect(report.locator('.js-plotly-plot').filter({ has: page.locator('.main-svg') })).toHaveCount(5)
+  }
+})
+
+test('IC decay report renders six plots in print and offline', async ({ page, context }, info) => {
+  const errors: string[] = []
+  const external: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/reports/run-real-factor-decay')
+  const report = page.getByRole('article', { name: '研究报告' })
+  const plots = report.locator('.js-plotly-plot').filter({ has: page.locator('.main-svg') })
+  const decay = report.getByRole('heading', { level: 3, name: 'IC 衰减', exact: true })
+  await expect(plots).toHaveCount(6)
+  await expect(decay).toBeVisible()
+  const onlineIc = report.getByRole('region', { name: '报告明细' }).locator('tbody td:nth-child(2)')
+  await expect(onlineIc).toHaveCount(10)
+  const onlineValues = await onlineIc.allTextContents()
+  expect(onlineValues).toContain('0.3143')
+  const m21 = resolve('../docs/visual/assets/step-m21')
+  mkdirSync(m21, { recursive: true })
+  await page.screenshot({ path: resolve(m21, 'report-factor-6-1440.png'), fullPage: true })
+  const download = page.waitForEvent('download')
+  await report.getByRole('link', { name: '下载 HTML' }).click()
+  const file = info.outputPath('report-factor-decay.html')
+  await (await download).saveAs(file)
+  await page.emulateMedia({ media: 'print' })
+  await expect(report.getByRole('button', { name: '打印', includeHidden: true })).toBeHidden()
+  await expect(plots).toHaveCount(6)
+  await expect(decay.locator('..')).toHaveCSS('break-inside', 'avoid')
+  await page.emulateMedia({ media: 'screen' })
+  page.on('request', request => {
+    if (/^https?:/.test(request.url())) external.push(request.url())
+  })
+  await context.setOffline(true)
+  await page.goto(pathToFileURL(file).href)
+  await expect(page.locator('.plot.js-plotly-plot').filter({ has: page.locator('.main-svg') })).toHaveCount(6)
+  await expect(page.getByRole('heading', { name: 'IC 衰减', exact: true })).toBeVisible()
+  const offlineIc = page.getByRole('region', { name: '报告明细' }).locator('tbody td:nth-child(2)')
+  await expect(offlineIc).toHaveText(onlineValues)
+  for (const value of await offlineIc.allTextContents()) expect(value).toMatch(/^(?:-?\d+\.\d{4}|—)$/)
+  await expect(page.getByRole('region', { name: '报告明细' })).not.toContainText('0.314349276974416')
+  await page.screenshot({ path: resolve(m21, 'report-factor-6-offline.png'), fullPage: true })
+  expect(external).toEqual([])
+  expect(errors).toEqual([])
+  console.log('IC decay HTML: 6 plots from file://, 0 errors, 0 network requests')
+})

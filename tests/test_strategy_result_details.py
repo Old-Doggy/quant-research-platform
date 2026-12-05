@@ -318,3 +318,4 @@ def test_real_single_stock_result_can_be_archived_and_reloaded():
     assert loaded["result"]["details"]["summary"]["fills"] == details["summary"]["fills"]
     assert loaded["result"]["details"]["positions"] == details["positions"]
     assert loaded["result"]["sensitivity"] == sensitivity
+

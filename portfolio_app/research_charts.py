@@ -5,7 +5,8 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-PALETTE = ('#2864D7', '#14949B', '#8A6BC6', '#C18A30', '#526C93', '#BE6173')
+DIRECTION_COLORS = {'up': '#D0454C', 'down': '#12876F'}
+PALETTE = ('#2864D7', '#007F86', '#674BBC', '#805900', '#526C93', '#99506D')
 FONT = 'Segoe UI, Microsoft YaHei, PingFang SC, sans-serif'
 CHART_CONFIG = {
     'displaylogo': False, 'scrollZoom': False, 'responsive': True,
@@ -57,10 +58,10 @@ def build_performance_chart(frame: pd.DataFrame, *, date: str = 'trade_date',
         hovertemplate='%{x|%Y-%m-%d}<br>'+label+' %{y:.4f}<extra></extra>'), row=1, col=1)
     if benchmark:
         fig.add_trace(go.Scatter(x=frame[date], y=frame[benchmark], name='同标的买入持有', mode='lines',
-            line=dict(color='#8A99AF', width=1.5), connectgaps=False,
+            line=dict(color=PALETTE[4], width=1.6, dash='dash'), connectgaps=False,
             hovertemplate='%{x|%Y-%m-%d}<br>买入持有 %{y:.4f}<extra></extra>'), row=1, col=1)
     fig.add_trace(go.Scatter(x=frame[date], y=frame[drawdown], name='回撤', mode='lines',
-        line=dict(color='#B65A70', width=1.2), fill='tozeroy', fillcolor='rgba(182,90,112,.10)',
+        line=dict(color=PALETTE[5], width=1.5), fill='tozeroy', fillcolor='rgba(153,80,109,.32)',
         connectgaps=False, hovertemplate='%{x|%Y-%m-%d}<br>回撤 %{y:.2%}<extra></extra>'), row=2, col=1)
     style_chart(fig, title='', height=480, revision=revision)
     fig.update_layout(margin=dict(l=18, r=70, t=62, b=38), hovermode='x unified',
@@ -86,7 +87,7 @@ def build_turnover_chart(frame: pd.DataFrame, *, window: int = 20,
     daily = pd.to_numeric(frame['turnover'], errors='coerce')
     fig = go.Figure(go.Scatter(x=frame.trade_date, y=daily, name='每日退出比例 · 点击查看',
         mode='markers', visible='legendonly' if daily.rolling(window, min_periods=window).mean().notna().any() else True,
-        marker=dict(color='#9AACC5', size=4, opacity=.45),
+        marker=dict(color=PALETTE[4], size=4),
         connectgaps=False,
         hovertemplate='当日退出 %{y:.0%}<extra></extra>'))
     fig.add_trace(go.Scatter(x=frame.trade_date, y=daily.rolling(window, min_periods=window).mean(),
@@ -168,14 +169,14 @@ def build_ic_chart(frame: pd.DataFrame, *, value: str = 'ic', window: int = 20,
     rolling = daily.rolling(window, min_periods=window).mean()
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=frame.trade_date, y=daily, name='每日 Rank IC · 点击查看',
-        mode='markers', marker=dict(color='#9AACC5', size=4, opacity=.4),
+        mode='markers', marker=dict(color=PALETTE[4], size=4),
         visible='legendonly' if rolling.notna().any() else True, connectgaps=False,
         hovertemplate='%{x|%Y-%m-%d}<br>每日 Rank IC %{y:.3f}<extra></extra>'))
     fig.add_trace(go.Scatter(x=frame.trade_date, y=rolling, name=f'{window}日均值',
         mode='lines', line=dict(color=PALETTE[0], width=2.4), connectgaps=False,
         hovertemplate=f'{window}日均值 '+'%{y:.3f}<extra></extra>'))
     style_chart(fig, title=f'Rank IC · {window}日趋势', height=330, revision=revision)
-    fig.add_hline(y=0, line_color='#7A8DA9', line_width=1)
+    fig.add_hline(y=0, line_color=PALETTE[4], line_width=1)
     fig.update_yaxes(title_text='Rank IC', range=[-1.05, 1.05], tickformat='.1f')
     fig.update_xaxes(tickformat='%Y-%m', tickangle=0, nticks=6,
         unifiedhovertitle=dict(text='%{x|%Y-%m-%d}'))
@@ -191,9 +192,9 @@ def build_metric_bars(frame: pd.DataFrame, *, category: str, value: str,
     shown = shown.loc[shown[value].notna() & shown[value].abs().ne(float('inf'))]
     fmt = '.2%' if unit == 'percent' else ',.2f'
     fig = go.Figure(go.Bar(y=shown[category].astype(str), x=shown[value], orientation='h',
-        marker_color=[PALETTE[0] if v >= 0 else '#B65269' for v in shown[value]], width=.38,
+        marker_color=[DIRECTION_COLORS['up' if v >= 0 else 'down'] for v in shown[value]], width=.38,
         text=[format(v, fmt) for v in shown[value]], textposition='outside', cliponaxis=False,
-        hovertemplate='%{y}<br>%{x:'+fmt+'}<extra></extra>'))
+        hovertemplate='%{y}<br>%{x:+'+fmt+'}<extra></extra>'))
     style_chart(fig, title=title, height=max(220, min(760, 135 + 38 * len(shown))), revision=revision)
     fig.update_layout(hovermode='closest', showlegend=False, margin=dict(l=18,r=86,t=62,b=42))
     fig.update_yaxes(autorange='reversed', type='category', showgrid=False, dtick=1)

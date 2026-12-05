@@ -130,3 +130,4 @@ def parse_route_query(query: Mapping[str, Any]) -> WorkspaceState:
     if query.get("context_id") and query["context_id"] != context.context_id:
         raise ContractViolation("route context_id does not match the context fields")
     return WorkspaceState(active_workspace=workspace, context=context)
+

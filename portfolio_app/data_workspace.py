@@ -244,3 +244,4 @@ def render_data_workspace_body(route_state: Any, *, app_globals: Mapping[str, An
             version=state.version if state.can_research else '未登记', ready=state.can_research)
     else:
         st.session_state.pop('_actual_context_data', None)
+

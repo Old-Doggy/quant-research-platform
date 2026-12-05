@@ -1,4 +1,4 @@
-name: Platform tests
+name: Public Portfolio Tests
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read

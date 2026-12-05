@@ -265,3 +265,4 @@ def load_strategy_archive(archive: Mapping[str, Any]) -> dict[str, Any]:
         raise StrategyArchiveError("archive checksum mismatch")
     _public(unsigned, label="archive")
     return document
+

@@ -69,6 +69,12 @@ def build_single_stock_performance(frame: pd.DataFrame, *, transaction_cost: flo
             raise PerformanceContractError("drawdown is inconsistent with equity")
     turnover = data["position"].diff().abs().fillna(data["position"].abs())
     daily_cost = turnover * cost
+    cost_basis = "position_turnover_times_rate"
+    if "total_cost_amount" in data:
+        daily_cost = pd.to_numeric(data["total_cost_amount"], errors="coerce")
+        if not np.isfinite(daily_cost).all() or (daily_cost < 0).any():
+            raise PerformanceContractError("total_cost_amount must be finite and non-negative")
+        cost_basis = "recorded_total_cost"
     trade_count = int(turnover.gt(0).sum())
     nav_end = float(data["equity"].iloc[-1])
     benchmark_end = float(data["benchmark_equity"].iloc[-1])
@@ -108,6 +114,7 @@ def build_single_stock_performance(frame: pd.DataFrame, *, transaction_cost: flo
             "observations": observations,
             "total_cost": float(daily_cost.sum()),
         },
-        "cost_assumption": {"transaction_cost": cost, "basis": "position_turnover_times_rate"},
+        "cost_assumption": {"transaction_cost": cost, "basis": cost_basis},
         "diagnostics": {"empty_trade_state": trade_count == 0, "cost_rows": int(daily_cost.gt(0).sum())},
     }
+
