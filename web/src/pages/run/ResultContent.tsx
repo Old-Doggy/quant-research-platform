@@ -4,7 +4,7 @@ import {useReactTable, getCoreRowModel, flexRender} from '@tanstack/react-table'
 import type {ColumnDef} from '@tanstack/react-table'
 import Plot from 'react-plotly.js'
 import type {Data, Layout, PlotMouseEvent, Shape} from 'plotly.js'
-import {relayout} from 'plotly.js-dist-min'
+import {relayout, restyle} from 'plotly.js-dist-min'
 import type {Figure, Table} from '../../app/api'
 import {Skeleton} from '../../components/ui/States'
 import tableStyles from '../../components/ui/ui.module.css'
@@ -15,9 +15,10 @@ import styles from './Result.module.css'
 
 const darkPalette: Record<string, string> = {
   '#2463D4': '#5B8DEF', '#2864D7': '#5B8DEF', '#007F86': '#55C2C6',
-  '#674BBC': '#AF9CFF', '#805900': '#D8AA58', '#526C93': '#9AA8BC', '#99506D': '#E993AD',
+  '#674BBC': '#AF9CFF', '#805900': '#E1B769', '#526C93': '#9AA8BC', '#99506D': '#E993AD',
   '#D0454C': readColor('up', 'dark'), '#12876F': readColor('down', 'dark'),
   'rgba(153,80,109,.32)': 'rgba(233,147,173,.32)',
+  'rgba(18,135,111,.16)': 'rgba(47,169,142,.18)',
   'rgba(82,108,147,.12)': 'rgba(154,168,188,.12)',
 }
 
@@ -57,6 +58,7 @@ function darkLayout(layout: Fields): Fields {
     ...(layout.title ? { title: {...fields(layout.title), font: font(fields(layout.title).font)} } : {}),
     ...(Array.isArray(layout.annotations) ? { annotations: layout.annotations.map(annotation => ({
       ...fields(annotation), bordercolor: darkColors(fields(annotation).bordercolor),
+      ...(fields(annotation).bgcolor === '#FFFFFF' ? {bgcolor: surface, bordercolor: grid} : {}),
       font: fields(fields(annotation).font).color === '#000000'
         ? fields(annotation).font : font(fields(annotation).font),
     })) } : {}),
@@ -83,7 +85,162 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
   return data
 }
 
-export function Chart({figure, height, scroll, fitContainer = false, onClick, highlight}: {
+const contributionWeight = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 2})
+const contributionAmount = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2})
+
+function ContributionDetails({figure}: {figure: Figure}) {
+  const [open, setOpen] = useState(false)
+  const {x, y, text} = fields(figure.data[0])
+  if (!Array.isArray(x) || !Array.isArray(y) || !Array.isArray(text)) return null
+  return <details className={styles.contributionDetails} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>查看 {text.length} 只标的的期末权重与毛损益</summary>
+    {open && <table aria-label="标的贡献明细">
+      <thead><tr><th scope="col">标的</th><th scope="col">期末权重</th><th scope="col">毛损益（元）</th></tr></thead>
+      <tbody>{text.map((symbol: string, index) => <tr key={symbol}>
+        <th scope="row">{symbol}</th>
+        <td>{contributionWeight.format(x[index])}</td>
+        <td data-direction={y[index] > 0 ? 'up' : y[index] < 0 ? 'down' : undefined}>
+          {y[index] > 0 ? '+' : ''}{contributionAmount.format(y[index])}
+        </td>
+      </tr>)}</tbody>
+    </table>}
+  </details>
+}
+
+const distributionViews: Record<string, readonly [string, string, string]> = {
+  'factor-ic-distribution-qq': ['完整视图', 'IC 直方图', '仅 QQ'],
+  'strategy-return-distribution': ['完整视图', '全分布', '只看左尾'],
+}
+
+function colorIcBins(figure: {readonly data: readonly unknown[]}, element: Readonly<HTMLElement>, dark: boolean) {
+  const trace = fields(figure.data[0])
+  if (trace.type !== 'histogram') return
+  const bins = (element as HTMLElement & {calcdata?: {p: number}[][]}).calcdata?.[0]
+  if (!bins?.length) return
+  const theme = dark ? 'dark' : 'light'
+  const neutral = dark ? '#9AA8BC' : '#526C93'
+  const extent = Math.max(...bins.map(bin => Math.abs(bin.p)))
+  const tones = bins.map(({p}) => {
+    const end = readColor(p < 0 ? 'down' : 'up', theme)
+    const weight = extent ? Math.min(1, Math.abs(p) / extent) : 0
+    return '#' + [1, 3, 5].map(index =>
+      Math.round(parseInt(neutral.slice(index, index + 2), 16) * (1 - weight)
+        + parseInt(end.slice(index, index + 2), 16) * weight).toString(16).padStart(2, '0')
+    ).join('')
+  })
+  const previous = fields(trace.marker).color
+  if (!Array.isArray(previous) || tones.some((color, index) => color !== previous[index])) {
+    void restyle(element, {'marker.color': [tones]}, [0])
+  }
+}
+
+function distributionPanel(figure: Figure, panel: number): Figure {
+  if (!panel) return figure
+  const second = panel === 2
+  const xref = second ? 'x2' : 'x'
+  const yref = second ? 'y2' : 'y'
+  const {xaxis, yaxis, xaxis2, yaxis2, annotations, shapes, ...layout} = figure.layout
+  const includes = (value: unknown, axis: string) => value === axis || value === axis + ' domain'
+  const inPanel = (item: unknown) => {
+    const {xref: x, yref: y} = fields(item)
+    return includes(x, xref) || includes(y, yref)
+  }
+  const adapt = (item: unknown) => {
+    const record = fields(item)
+    return {...record, xref: typeof record.xref === 'string' ? record.xref.replace(/^x2/, 'x') : record.xref,
+      yref: typeof record.yref === 'string' ? record.yref.replace(/^y2/, 'y') : record.yref}
+  }
+  return {
+    data: figure.data.filter(item => (fields(item).xaxis ?? 'x') === xref)
+      .map(item => ({...fields(item), xaxis: 'x', yaxis: 'y'})),
+    layout: {...layout, height: 286, uirevision: String(layout.uirevision) + '-' + panel,
+      margin: {l: 49, r: 22, t: 20, b: 47},
+      xaxis: {...fields(second ? xaxis2 : xaxis), domain: [0, 1], anchor: 'y'},
+      yaxis: {...fields(second ? yaxis2 : yaxis), domain: [0, 1], anchor: 'x', side: 'left'},
+      annotations: Array.isArray(annotations) ? annotations.filter(inPanel).map(adapt) : [],
+      shapes: Array.isArray(shapes) ? shapes.filter(inPanel).map(adapt) : []},
+  }
+}
+
+function Distribution({figure, revision}: {figure: Figure; revision: string}) {
+  const [panel, setPanel] = useState(0)
+  const meta = fields(figure.layout.meta)
+  const shown = useMemo(() => distributionPanel(figure, panel), [figure, panel])
+  return <>
+    <div className={styles.distributionBar}>
+      <div className={styles.chartReadout}>
+        {typeof meta.var === 'number' && <span><strong>{(meta.var * 100).toFixed(2)}%</strong> VaR 5%</span>}
+        {typeof meta.samples === 'number' && <span><strong>{meta.samples}</strong> 有效交易日</span>}
+      </div>
+      <div className={styles.chartSwitch} role="group" aria-label="分布视图">
+        {distributionViews[revision].map((label, index) => <button type="button" key={label}
+          aria-pressed={index === panel} onClick={() => setPanel(index)}>{label}</button>)}
+      </div>
+    </div>
+    <div className={styles.distributionPlots}>
+      {/* Keep the complete chart available for print even when viewing one panel. */}
+      <div className={styles.distributionFull} hidden={panel !== 0}>
+        <ChartPlot figure={figure} height={280} fitContainer />
+      </div>
+      {panel !== 0 && <div className={styles.distributionFocused}>
+        <ChartPlot key={panel} figure={shown} height={280} fitContainer />
+      </div>}
+    </div>
+  </>
+}
+
+function MonthlyMatrix({figure, plot}: {figure: Figure; plot: React.ReactNode}) {
+  const [compact, setCompact] = useState(false)
+  const {x, y, z} = fields(figure.data[0])
+  if (!Array.isArray(x) || !Array.isArray(y) || !Array.isArray(z)) return plot
+  const isReturn = x.includes('全年')
+  const precision = isReturn ? 1 : 2
+  const fmt = new Intl.NumberFormat('zh-CN', {
+    style: isReturn ? 'percent' : 'decimal', minimumFractionDigits: precision,
+    maximumFractionDigits: precision, signDisplay: 'exceptZero',
+  })
+  const groups = [x.slice(0, 6), x.slice(6, 12), x.slice(12)]
+  const names = ['上半年', '下半年', '年度汇总']
+  return <>
+    <div className={styles.chartSwitch} role="group" aria-label="月度视图">
+      <button type="button" aria-pressed={!compact} onClick={() => setCompact(false)}>全年图</button>
+      <button type="button" aria-pressed={compact} onClick={() => setCompact(true)}>半年表</button>
+    </div>
+    {compact && <div className={styles.monthlyCompact}>
+      {groups.map((months, group) => months.length > 0 && <table key={names[group]}>
+        <caption>{names[group]}</caption>
+        <thead><tr><th scope="col">年份</th>{months.map(month => <th scope="col" key={month}>
+          {month === '全年' ? month : month + '月'}
+        </th>)}</tr></thead>
+        <tbody>{y.map((year, row) => <tr key={year}><th scope="row">{year}</th>
+          {months.map((month, index) => {
+            const value = z[row][6 * group + index]
+            const display = value == null ? '—' : value === 0 ? '○'
+              : Math.abs(value) < (isReturn ? .0005 : .005)
+                ? (value > 0 ? '+' : '−') + (isReturn ? '<0.1%' : '<0.01') : fmt.format(value)
+            return <td key={month} data-tone={value == null ? 'missing' : value > 0 ? 'up' : value < 0 ? 'down' : 'zero'}
+              title={value == null ? '无观测' : isReturn ? (value * 100).toFixed(4) + '%' : value.toFixed(4)}>{display}</td>
+          })}
+        </tr>)}</tbody>
+      </table>)}
+    </div>}
+    <div className={styles.monthlyOriginal} hidden={compact}>{plot}</div>
+  </>
+}
+
+export function Chart(props: Parameters<typeof ChartPlot>[0]) {
+  const revision = String(props.figure.layout.uirevision)
+  const {pathname} = useLocation()
+  if (!pathname.startsWith('/reports/') && Object.hasOwn(distributionViews, revision)) {
+    return <Distribution figure={props.figure} revision={revision} />
+  }
+  if (!pathname.startsWith('/reports/') && fields(props.figure.data[0]).type === 'heatmap' && props.scroll) {
+    return <MonthlyMatrix figure={props.figure} plot={<ChartPlot {...props} />} />
+  }
+  return <ChartPlot {...props} />
+}
+
+function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highlight}: {
   figure: Figure
   height: number
   scroll?: {label: string; hint: string}
@@ -91,6 +248,7 @@ export function Chart({figure, height, scroll, fitContainer = false, onClick, hi
   onClick?: (event: Readonly<PlotMouseEvent>) => void
   highlight?: Partial<Shape> | null
 }) {
+  const scrollRegion = figure.layout.uirevision === 'portfolio-attribution-horizontal' ? undefined : scroll
   const container = useRef<HTMLDivElement>(null)
   const mountPoint = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
@@ -99,6 +257,7 @@ export function Chart({figure, height, scroll, fitContainer = false, onClick, hi
   const theme = useTheme()
   const {pathname} = useLocation()
   const dark = theme === 'dark' && !pathname.startsWith('/reports/')
+  const icDistribution = String(figure.layout.uirevision).startsWith('factor-ic-distribution-qq')
   const shapes = figure.layout.shapes
   useLayoutEffect(() => {
     // Result evidence cards share this wrapper. Keep reports and primary charts synchronous.
@@ -121,14 +280,14 @@ export function Chart({figure, height, scroll, fitContainer = false, onClick, hi
     void relayout(graph, { shapes: dark ? darkColors(next) : structuredClone(next) })
   }, [graph, highlight, shapes, width, dark])
   useEffect(() => {
-    if ((!fitContainer && !scroll) || !container.current) return
+    if ((!fitContainer && !scrollRegion) || !container.current) return
     const observer = new ResizeObserver(([entry]) => {
       const size = Math.floor(entry.contentRect.width)
       if (size > 0) setWidth(size)
     })
     observer.observe(container.current)
     return () => observer.disconnect()
-  }, [fitContainer, scroll])
+  }, [fitContainer, scrollRegion])
   const chartHeight = Math.max(height, typeof figure.layout.height === 'number' ? figure.layout.height : 0)
   const compact = width != null && width < 480
   const data = useMemo(() => chartData(figure, dark, compact), [figure, dark, compact])
@@ -144,7 +303,7 @@ export function Chart({figure, height, scroll, fitContainer = false, onClick, hi
       ? [.16, .5, .84].map(fraction => dates[Math.round((dates.length - 1) * fraction)])
       : undefined
     const attribution = themed.uirevision === 'portfolio-attribution'
-    const displayWidth = scroll && width != null ? Math.max(width, attribution ? 580 : 520) : width
+    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 580 : 520) : width
     return {
       ...themed,
       ...(compact
@@ -162,17 +321,22 @@ export function Chart({figure, height, scroll, fitContainer = false, onClick, hi
       ...(attribution ? {margin: {...fields(themed.margin), b: 100}} : {}),
       autosize: displayWidth == null, width: displayWidth, height: chartHeight,
     } as Partial<Layout>
-  }, [figure, width, chartHeight, dark, scroll, compact])
-  const plot = mounted ? <Plot onClick={onClick} onInitialized={(_, element) => setGraph(element)} data={data}
+  }, [figure, width, chartHeight, dark, scrollRegion, compact])
+  const plot = mounted ? <Plot className={styles.plot} onClick={onClick}
+    onInitialized={(initial, element) => {
+      setGraph(element)
+      if (icDistribution) colorIcBins(initial, element, dark)
+    }}
+    onUpdate={icDistribution ? (updated, element) => colorIcBins(updated, element, dark) : undefined} data={data}
     layout={layout} config={chartConfig}
-    useResizeHandler={!fitContainer && !scroll} style={{width: '100%', height: chartHeight,
-      ...(scroll && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 580} : {})}} />
+    useResizeHandler={!fitContainer && !scrollRegion} style={{width: '100%', height: chartHeight,
+      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 580} : {})}} />
     : <div style={{height: chartHeight}}><Skeleton shape="chart" label="正在加载图表" /></div>
 
-  if (scroll) {
+  if (scrollRegion) {
     return <div className={styles.monthlyChart}>
-      <p className={styles.scrollHint}>{scroll.hint}</p>
-      <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scroll.label}>
+      <p className={styles.scrollHint}>{scrollRegion.hint}</p>
+      <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scrollRegion.label}>
         {plot}
       </div>
     </div>
@@ -181,7 +345,7 @@ export function Chart({figure, height, scroll, fitContainer = false, onClick, hi
   return <div className={styles.chart} ref={node => {
     container.current = node
     mountPoint.current = node
-  }}>{plot}</div>
+  }}>{plot}{figure.layout.uirevision === 'portfolio-contribution' && <ContributionDetails figure={figure} />}</div>
 }
 const detailStatus: Record<string, string> = { ...runStatus, ...orderStatus, ...quality }
 

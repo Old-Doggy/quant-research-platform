@@ -1,3 +1,3 @@
 declare module 'plotly.js-dist-min' {
-  export { relayout } from 'plotly.js'
+  export { relayout, restyle } from 'plotly.js'
 }

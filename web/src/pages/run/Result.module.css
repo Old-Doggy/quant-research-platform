@@ -7,6 +7,7 @@
 
 .monthlyScroll {
   overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .monthlyScroll > div {
@@ -22,7 +23,136 @@
   display: none;
 }
 
+.distributionBar, .chartReadout, .chartSwitch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.distributionBar {
+  justify-content: space-between;
+  padding: 6px 0 4px;
+}
+
+.distributionPlots { position: relative; }
+
+@media screen {
+  .distributionFull[hidden] {
+    display: block;
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.chartReadout { column-gap: 12px; color: var(--muted); font-size: 12px; }
+.chartReadout strong { color: var(--chart-accent); font: 600 18px/1.3 var(--font-mono); }
+.chartSwitch { padding: 2px; border: 1px solid var(--border); border-radius: 10px; }
+.chartSwitch button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chartSwitch button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.monthlyCompact {
+  padding-block: 8px;
+}
+.monthlyCompact table { table-layout: fixed; border-collapse: separate; border-spacing: 3px; }
+.monthlyCompact caption { text-align: left; font-weight: 600; font-size: 12px; }
+.monthlyCompact :is(th, td) { text-align: center; padding: 5px 0; font-size: 11px; border: 0; }
+.monthlyCompact tbody tr { cursor: default; }
+.monthlyCompact td { border: 1px solid var(--border); border-radius: 5px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.monthlyCompact td[data-tone='up'] { background: color-mix(in srgb, var(--surface) 77%, var(--up)); }
+.monthlyCompact td[data-tone='down'] { background: color-mix(in srgb, var(--surface) 77%, var(--down)); }
+.monthlyCompact td[data-tone='missing'] { border-style: dashed; background: transparent; }
+.monthlyCompact table:nth-child(3) { max-width: 190px; }
+
+.plot :global(.hoverlayer) {
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--text) 15%, transparent));
+}
+
+.plot :global(.legend .traces):hover :global(.legendtext) {
+  fill: var(--primary) !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.contributionDetails {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.contributionDetails summary {
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  color: var(--primary);
+  border-radius: inherit;
+}
+
+.contributionDetails summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.contributionDetails summary:hover,
+.contributionDetails[open] summary {
+  background: var(--surface-2);
+}
+
+.contributionDetails table {
+  white-space: normal;
+}
+
+.contributionDetails :is(th, td) {
+  padding: var(--sp-2);
+}
+
+.contributionDetails :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
+.contributionDetails tbody tr {
+  cursor: default;
+}
+
+.contributionDetails tbody th {
+  color: var(--text);
+}
+
+.contributionDetails [data-direction='up'] { color: color-mix(in srgb, var(--up) 88%, var(--text)); }
+.contributionDetails [data-direction='down'] { color: color-mix(in srgb, var(--down) 88%, var(--text)); }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .chartSwitch button { transition: background-color 140ms ease-out, color 140ms ease-out; }
+  .plot { animation: chart-in 180ms ease-out both; }
+  .plot :global(.legend .traces) { transition: opacity 140ms ease-out; }
+  .contributionDetails summary { transition: background-color 140ms ease-out; }
+  .contributionDetails[open] table { animation: chart-in 160ms ease-out both; }
+}
+
+@keyframes chart-in {
+  from { opacity: .76; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media print {
+  .chartSwitch, .distributionFocused { display: none; }
+  .distributionFull[hidden] { display: block; }
+  .evidence { display: block; }
+  .evidence > section { break-inside: avoid; margin-block-end: 8px; }
+  .monthlyCompact { display: none; }
+  .monthlyOriginal[hidden] { display: block; }
   .monthlyScroll { overflow: visible; }
   .monthlyScroll > div { min-width: 0 !important; }
   .monthlyChart .scrollHint { display: none; }
