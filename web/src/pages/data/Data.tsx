@@ -82,14 +82,14 @@ function Coverage({ detail }: { detail: Detail }) {
   return <Panel aria-labelledby="coverage-title">
     <h2 id="coverage-title">覆盖矩阵</h2>
     {!months.length ? <p className={styles.note}>暂无已记录的覆盖数据。</p> : <>
-      <p className={styles.note}>{detail.coverage_basis}{detail.sample_rows != null && ` · ${number(detail.sample_rows)} 行 · ${symbols.length} 标的`} · 单位为天<span className={styles.scrollNote}> · 可左右滑动</span></p>
+      <p className={styles.note}>{detail.coverage_basis}{detail.sample_rows != null && ` · ${number(detail.sample_rows)} 行 · ${symbols.length} 标的`} · 已覆盖交易日数 · — 表示无记录<span className={styles.scrollNote}> · 可左右滑动</span></p>
       <div className={styles.matrix} tabIndex={0} role="group" aria-label="按标的和月份查看覆盖">
         <table aria-label="月度覆盖矩阵">
           <thead><tr><th scope="col">标的</th>{months.map(month => <th key={month} scope="col">{month}</th>)}</tr></thead>
           <tbody>{symbols.map(symbol => <tr key={symbol}><th scope="row">{symbol}</th>
             {months.map(month => {
               const days = counts.get(`${symbol}/${month}`)
-              return <td key={month} data-recorded={days !== undefined}>{days ?? '—'}</td>
+              return <td key={month} data-recorded={days !== undefined} data-zero={days === 0 || undefined}>{days ?? '—'}</td>
             })}
           </tr>)}</tbody>
         </table>

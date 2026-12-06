@@ -29,6 +29,7 @@
   --danger: #B3261E;
   --danger-weak: #FDEDEA;
   --benchmark: #8A99AF;
+  --chart-accent: #805900;
   --scrim: #16233A59;
   --scroll-thumb: #C2CEDD;
   --shadow-pop: 0 8px 24px #0F1B2D1A, 0 1px 2px #0F1B2D0F;
@@ -68,6 +69,7 @@
     --danger: #EF6B62;
     --danger-weak: #361F27;
     --benchmark: #9AA8BC;
+    --chart-accent: #E1B769;
     --scrim: #03070CB3;
     --scroll-thumb: #43566E;
     --shadow-pop: 0 8px 24px #00000066, 0 1px 2px #00000040;
