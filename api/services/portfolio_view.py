@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from api.deps import run_metadata
-from api.services.figures import empty_figure, figure_json
+from api.services.figures import add_bar_value_column, empty_figure, figure_json
 from api.services.view_models import _metric, _number, _underwater
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.portfolio_workspace import ENGINE, LIMITATIONS
@@ -95,11 +95,12 @@ def _primary(curve):
         start = peaks[peaks].index[-1] if peaks.any() else frame.index[0]
         recovered = drawdowns.loc[trough:].eq(0)
         end = recovered[recovered].index[0] if recovered.any() else frame.index[-1]
-        chart.add_vrect(x0=frame.at[start, 'date'], x1=frame.at[end, 'date'], row='all', col=1,
+        chart.add_shape(type='rect', x0=frame.at[start, 'date'], x1=frame.at[end, 'date'], xref='x',
+                        y0=0, y1=1, yref='y2 domain',
                         line_width=1, line_color=PALETTE[4], fillcolor='rgba(82,108,147,.12)', layer='below')
-        chart.add_annotation(x=frame.at[start, 'date'], xref='x', y=1, yref='paper', yanchor='top',
-                             xanchor='left', text=f'最大回撤 {drawdowns.at[trough]:.1%}', showarrow=False,
-                             font={'size': 12})
+        chart.add_annotation(x=frame.at[trough, 'date'], xref='x', y=0, yref='y2 domain', yanchor='bottom',
+                             text=f"最大回撤 {drawdowns.at[trough]:.1%}<br>{frame.at[trough, 'date']}",
+                             showarrow=False, font={'size': 11})
     return figure_json(chart, profile='result-primary')
 
 
@@ -127,7 +128,7 @@ def _symbol_pnl(baseline, ledger, initial, symbols):
     return {symbol: math.fsum(values) for symbol, values in sorted(daily.items())}, complete
 
 
-def _waterfall(pnl, complete, ledger, account, total_return):
+def _waterfall(pnl, complete, ledger, account, total_return, *, horizontal=False):
     fees = _complete_sum(row.get('cost') for row in ledger)
     carry = _complete_sum(row.get('cash_pnl') for row in ledger)
     start, end = account['initial_cash'], account['nav']
@@ -173,7 +174,40 @@ def _waterfall(pnl, complete, ledger, account, total_return):
             conclusion = f'未对账。归因与区间收益相差 {pct_delta:+,.6f} 个百分点。'
         else:
             conclusion = '未对账。缺少归因、资金或区间收益数据。'
-    if chart is not None:
+    if chart is not None and horizontal and status == 'ok':
+        trace = chart.data[0]
+        categories, changes = list(trace.x), list(trace.y)
+        total = math.fsum(parts)
+        values = [*changes[:-1], total]
+        endpoints = [math.fsum(changes[:index + 1]) for index in range(len(changes) - 1)] + [total]
+        starts = [0, *endpoints[:-2], 0]
+        labels = [f'{value:+.2f}' if value else '0.00' for value in values]
+        indices = list(range(len(categories)))
+        zeros = [index for index, value in enumerate(values) if value == 0]
+        custom = [[name, label, f'{endpoint:+.2f}'] for name, label, endpoint in zip(categories, labels, endpoints)]
+        hover = '%{customdata[0]}<br>本段 %{customdata[1]} 个百分点<br>累计 %{customdata[2]} 个百分点<extra></extra>'
+        chart = go.Figure(go.Bar(
+            x=[abs(value) for value in values], y=indices,
+            base=[min(start, end) for start, end in zip(starts, endpoints)],
+            orientation='h', width=.58, customdata=custom, hovertemplate=hover,
+            marker_color=[DIRECTION_COLORS['up' if value >= 0 else 'down'] for value in values[:-1]] + [PALETTE[4]],
+        ))
+        chart.add_trace(go.Scatter(
+            x=[endpoints[index] for index in zeros], y=zeros, mode='markers',
+            marker={'symbol': 'circle-open', 'color': PALETTE[4], 'size': 6, 'line': {'width': 1.2}},
+            customdata=[custom[index] for index in zeros], hovertemplate=hover,
+        ))
+        for index, endpoint in enumerate(endpoints[:-1]):
+            chart.add_shape(type='line', x0=endpoint, x1=endpoint, y0=index + .29, y1=index + .71,
+                            line={'color': PALETTE[4], 'dash': 'dot', 'width': 1}, layer='below')
+        style_chart(chart, height=max(280, 24 * len(categories) + 74), revision='portfolio-attribution-horizontal')
+        chart.update_layout(margin={'l': 84, 't': 18, 'b': 45}, showlegend=False, hovermode='closest')
+        chart.update_xaxes(title_text='累计贡献（百分点）', tickformat='.1f', nticks=5, rangemode='tozero')
+        chart.update_yaxes(tickvals=indices, ticktext=categories, range=[len(indices) - .52, -.52],
+                           side='left', showgrid=False, automargin=True)
+        add_bar_value_column(chart, indices, labels)
+        chart.layout.annotations[-1].text = f'<b>{labels[-1]}</b>'
+    elif chart is not None:
         style_chart(chart, height=280, revision='portfolio-attribution')
         chart.update_layout(hovermode='closest')
         chart.update_xaxes(tickangle=-30, tickfont={'size': 9}, tickmode='linear', dtick=1)
@@ -205,14 +239,21 @@ def _contribution(pnl, holdings, account):
     if pnl and end is not None and end > 0 and weights_known:
         chart = go.Figure(go.Scatter(
             x=[values.get(symbol, 0) / end for symbol in pnl], y=list(pnl.values()), text=list(pnl),
-            mode='markers', marker={'size': 10},
+            mode='markers', marker={'size': 9, 'opacity': .82,
+                    'symbol': ['triangle-up-open' if value > 0 else 'triangle-down-open' if value < 0 else 'circle-open'
+                               for value in pnl.values()],
+                    'color': [DIRECTION_COLORS['up'] if value > 0 else DIRECTION_COLORS['down'] if value < 0 else PALETTE[4]
+                              for value in pnl.values()]},
             hovertemplate='%{text}<br>期末权重 %{x:.2%}<br>毛损益 %{y:,.2f} 元<extra></extra>'))
         style_chart(chart, height=280, revision='portfolio-contribution')
         chart.update_layout(hovermode='closest')
         chart.update_xaxes(tickformat='.0%', title_text='期末权重')
         chart.update_yaxes(side='right', tickformat=',.0f', zeroline=True, title_text='毛损益（元）')
-    return _evidence('contribution', '个股贡献与权重', '期末账户权重 · 区间毛损益',
-                     '按期末实际持仓权重和区间标的毛损益对照。' if chart else '缺少权重或贡献数据。', chart)
+    conclusion = '缺少权重或贡献数据。'
+    if chart is not None:
+        highest, lowest = max(pnl, key=pnl.get), min(pnl, key=pnl.get)
+        conclusion = f'区间毛损益最高 {highest} {pnl[highest]:+,.2f} 元，最低 {lowest} {pnl[lowest]:+,.2f} 元。'
+    return _evidence('contribution', '个股贡献与权重', '期末账户权重 · 区间毛损益', conclusion, chart)
 
 
 def _exposure(ledger, positions, symbols, *, max_series=10):
@@ -249,16 +290,30 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
             for label, value in zip(series_names, plotted_values):
                 weights[label].append(value / nav)
         if len(dates) == len(ledger):
-            chart = go.Figure([go.Scatter(x=dates, y=values, name=label, stackgroup='allocation',
-                                          line={'color': PALETTE[i % len(PALETTE)], 'width': 2},
-                                          fillcolor=PALETTE[i % len(PALETTE)],
-                                          hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>')
-                               for i, (label, values) in enumerate(weights.items())])
+            if max_series == 6:
+                noncash = [math.fsum(parts) for parts in zip(*(weights[label] for label in series_names[1:]))]
+                display = [('现金', weights['现金']), ('非现金', noncash),
+                           *((label, weights[label]) for label in series_names[1:])]
+                chart = go.Figure([go.Scatter(
+                    x=dates, y=values, name=label, mode='lines', visible=True if i < 2 else 'legendonly',
+                    line={'color': PALETTE[i % len(PALETTE)], 'width': 2, 'dash': 'dash' if i == 1 else 'solid'},
+                    hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>',
+                ) for i, (label, values) in enumerate(display)])
+            else:
+                chart = go.Figure([go.Scatter(x=dates, y=values, name=label, stackgroup='allocation',
+                                              line={'color': PALETTE[i % len(PALETTE)], 'width': 2},
+                                              fillcolor=PALETTE[i % len(PALETTE)],
+                                              hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>')
+                                   for i, (label, values) in enumerate(weights.items())])
             style_chart(chart, height=300, revision='portfolio-exposure')
             chart.update_xaxes(tickformat='%Y-%m', **TIME_TICKS)
             chart.update_yaxes(range=[0, 1], tickformat='.0%', side='right')
-    return _evidence('exposure', '现金与标的暴露', '每日市值 ÷ 当日净值',
-                     '现金和标的实际权重合计 100%。' if chart else '缺少可核对的持仓与现金快照。', chart)
+    conclusion = '缺少可核对的持仓与现金快照。'
+    if chart is not None:
+        conclusion = '现金和标的实际权重合计 100%。'
+        if max_series == 6:
+            conclusion += '点击图例查看单个标的或「其他」的权重。'
+    return _evidence('exposure', '现金与标的暴露', '每日市值 ÷ 当日净值', conclusion, chart)
 
 
 def _cost(ledger, fees, execution=None):
@@ -270,6 +325,10 @@ def _cost(ledger, fees, execution=None):
                                         height=280, revision='portfolio-cost')
         chart.update_xaxes(**TIME_TICKS)
         chart.update_yaxes(side='right', tickformat=',.0f', zeroline=True, title_text='累计费用（元）')
+        if not frame.empty:
+            chart.add_annotation(x=frame['trade_date'].iloc[-1], y=frame['running_cost'].iloc[-1],
+                                 text=f'{fees:,.0f} 元', xanchor='right', yanchor='bottom', showarrow=False,
+                                 font={'size': 11})
     conclusion = f'区间累计交易费用 {fees:,.2f} 元。' if fees is not None else '缺少费用记录。'
     if execution:
         commission = _number(execution.get('commission_bps'))
@@ -309,7 +368,8 @@ def build_portfolio_view(run, result, manifest, artifacts):
     holdings = portfolio_table_rows(baseline, 'positions')
     pnl, complete = _symbol_pnl(baseline, ledger, initial, symbols)
     total = _number(metrics.get('total_return'))
-    waterfall, fees = _waterfall(pnl, complete, ledger, account, total)
+    verified = (baseline.get('integrity') or {}).get('status') == 'VERIFIED'
+    waterfall, fees = _waterfall(pnl, complete, ledger, account, total, horizontal=verified)
     account['attribution_status'] = waterfall['status']
     account['attribution_delta'] = waterfall['delta']
     drawdown = _number(metrics.get('max_drawdown'))
@@ -363,7 +423,7 @@ def build_portfolio_view(run, result, manifest, artifacts):
         'badges': badges,
         'primary_chart': {'type': 'nav_drawdown', 'figure': _primary(curve)}, 'reconciliation': account,
         'evidence': [waterfall, _contribution(pnl, holdings if isinstance(baseline.get('positions'), list) else None, account),
-                     _exposure(ledger, positions, symbols, max_series=6 if (baseline.get('integrity') or {}).get('status') == 'VERIFIED' else 10),
+                     _exposure(ledger, positions, symbols, max_series=6 if verified else 10),
                      _cost(ledger, fees, config.get('execution') if is_workspace else None)],
         'tables': tables, 'limitations': limitations, 'provenance': provenance,
     }

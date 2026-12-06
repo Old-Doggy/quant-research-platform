@@ -7,13 +7,14 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from api.services.chart_theme import ACCENT
 from api.services.factor_details import build_ic_qq, group_daily_means, quantile_labels
 
 from api.deps import run_metadata
 from api.services.figures import build_monthly_heatmap, empty_figure, figure_json
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.research_charts import (
-    build_ic_chart, build_time_series_chart, build_turnover_chart, style_chart,
+    DIRECTION_COLORS, PALETTE, build_ic_chart, build_time_series_chart, build_turnover_chart, style_chart,
 )
 
 
@@ -56,35 +57,37 @@ def _evidence(identifier, title, scope, conclusion, figure, sample_guard):
 
 
 def _ic_evidence(ic, values, average, positive_ratio, sample_guard):
+    combined = make_subplots(rows=2, cols=1, subplot_titles=('IC 直方图', 'IC QQ'), vertical_spacing=.23)
     if values:
-        fig = go.Figure(go.Histogram(x=values, nbinsx=20, hovertemplate='IC %{x:.2f}<br>交易日 %{y}<extra></extra>'))
-        style_chart(fig, height=280, revision='factor-ic-distribution')
-        fig.update_layout(hovermode='closest')
-        fig.update_xaxes(title_text='Rank IC', zeroline=True, tickformat='.2f')
-        fig.add_vline(x=0)
-        fig.update_yaxes(title_text='交易日', side='right', tickformat='d')
-        distribution = figure_json(fig)
-        distribution_text = f'IC 均值 {average:+.3f}，正 IC 占比 {positive_ratio:.1%}。'
+        combined.add_trace(go.Histogram(
+            x=values, nbinsx=20, marker_color=ACCENT,
+            hovertemplate='IC 区间 %{x}<br>%{y:d} 个交易日<extra></extra>',
+        ), row=1, col=1)
+        distribution_text = f'IC 均值 {average:+.3f}，正 IC 占比 {positive_ratio:.1%}，有效样本 {len(values)} 日。'
     else:
-        distribution = {'data': []}
+        combined.add_annotation(text='暂无有效 IC', x=.5, y=.5, xref='x domain', yref='y domain', showarrow=False)
         distribution_text = '暂无有效 IC。'
-
     qq = build_ic_qq(values)
-    combined = make_subplots(rows=1, cols=2, subplot_titles=('IC 直方图', 'IC QQ'), horizontal_spacing=.21)
-    for trace in distribution['data']:
-        combined.add_trace(trace, row=1, col=1)
     for trace in qq['data']:
-        combined.add_trace(trace, row=1, col=2)
+        combined.add_trace(trace, row=2, col=1)
     if not qq['data']:
         combined.add_annotation(text='样本不足', x=.5, y=.5, xref='x2 domain', yref='y2 domain', showarrow=False)
-    style_chart(combined, height=280, revision='factor-ic-distribution-qq')
-    combined.update_layout(hovermode='closest', showlegend=False, margin={'l': 22, 'r': 28, 'b': 50, 't': 36})
+    else:
+        extent = max(.25, max(abs(value) for value in values) * 1.12)
+        combined.update_yaxes(range=[-extent, extent], row=2, col=1)
+        distribution_text += ' QQ 虚线表示原坐标 y=x，横纵刻度不同。'
+    style_chart(combined, height=490, revision='factor-ic-distribution-qq')
+    combined.update_layout(bargap=.28, hovermode='closest', showlegend=False,
+                           meta={'samples': len(values)},
+                           margin={'l': 54, 'r': 24, 'b': 50, 't': 38})
+    combined.update_annotations(selector={'xref': 'paper'}, x=0, xanchor='left',
+                                font={'size': 13}, yshift=5)
     combined.update_xaxes(title_text='Rank IC', nticks=4, tickformat='.1f', row=1, col=1)
-    combined.update_xaxes(title_text='理论正态分位', nticks=4, row=1, col=2)
-    combined.update_yaxes(nticks=4, tickformat='d', ticklabelstandoff=8, row=1, col=1)
-    combined.update_yaxes(title_text='Rank IC', nticks=4, side='right', row=1, col=2)
-    combined.add_vline(x=0, row=1, col=1, line_color='#526C93')
-    combined.update_yaxes(scaleanchor='x2', scaleratio=1, row=1, col=2)
+    combined.update_xaxes(title_text='理论正态分位', nticks=4, row=2, col=1)
+    combined.update_yaxes(title_text='交易日数', nticks=4, tickformat='d', rangemode='tozero', row=1, col=1)
+    combined.update_yaxes(title_text='Rank IC', nticks=4, row=2, col=1)
+    if values:
+        combined.add_vline(x=0, row=1, col=1, line_color=PALETTE[4])
     distribution = figure_json(combined)
 
     monthly = pd.DataFrame()
@@ -95,7 +98,7 @@ def _ic_evidence(ic, values, average, positive_ratio, sample_guard):
                    .pivot_table(index='year', columns='month', values='ic', aggfunc='mean')
                    .reindex(columns=range(1, 13)))
     months = int(monthly.notna().sum().sum())
-    monthly_text = f'{months} 个有效月，按月对每日 Rank IC 取均值。' if months else '暂无有效月度 IC。'
+    monthly_text = f'{months} 个有效月，按月对每日 Rank IC 取均值。○ 表示零，— 表示无观测。' if months else '暂无有效月度 IC。'
     return [
         _evidence('ic_distribution', 'IC 分布', '每日 Rank IC', distribution_text, distribution, sample_guard),
         _evidence('monthly_ic', '月度 IC', '按自然月平均', monthly_text,
@@ -114,13 +117,17 @@ def _group_evidence(rows, quantiles, sample_guard):
         series = {group: endpoint_labels.get(group, f'第 {group} 组') for group in by_group.columns}
         chart = build_time_series_chart(by_group.reset_index(), series, height=280, revision='factor-groups')
         chart.update_yaxes(side='right', zeroline=True)
+        for index, trace in enumerate(chart.data):
+            trace.line.dash = ('solid', 'dash', 'dot', 'dashdot')[index % 4]
         chart.update_xaxes(**TIME_AXIS_TICKS)
         endpoints = by_group[[1, quantiles]].dropna() if quantiles and {1, quantiles} <= series.keys() else pd.DataFrame()
         if endpoints.empty:
             conclusion = '高组与低组缺少同日累计值。'
         else:
             spread = endpoints.iloc[-1][quantiles] - endpoints.iloc[-1][1]
-            conclusion = f'同一有效日期高组较低组累计收益差 {spread * 100:+.2f} 个百分点。'
+            values = endpoints.iloc[-1]
+            conclusion = (f'{endpoints.index[-1]} 高组 {values[quantiles]:+.2%}，低组 {values[1]:+.2%}，'
+                          f'同日高组较低组累计收益差 {spread * 100:+.2f} 个百分点。')
         figure = figure_json(chart)
     else:
         figure = empty_figure()
@@ -147,9 +154,10 @@ def _ic_decay_evidence(decay, sample_guard):
     if valid:
         figure = go.Figure(go.Scatter(
             x=[row['horizon'] for row in valid], y=[row['ic_mean'] for row in valid],
-            mode='lines+markers', name='IC 均值',
-            hovertemplate='标签期 %{x} 日<br>IC 均值 %{y:.3f}<br>%{text}<extra></extra>',
-            text=[_decay_hover(row) for row in valid],
+            mode='markers+text', name='IC 均值', marker={'size': 9, 'symbol': 'circle-open'},
+            hovertemplate='标签期 %{x} 日<br>IC 均值 %{y:.3f}<br>%{hovertext}<extra></extra>',
+            hovertext=[_decay_hover(row) for row in valid],
+            text=[f"{row['ic_mean']:+.3f}" for row in valid], textposition='top center', cliponaxis=False,
         ))
         style_chart(figure, height=280, revision='factor-ic-decay')
         figure.update_layout(hovermode='closest', showlegend=False, margin={'l': 16, 'r': 64, 't': 20, 'b': 48})
@@ -268,7 +276,7 @@ def build_factor_view(run, result, manifest, artifacts):
     turnover_figure = empty_figure()
     if turnover['turnover'].notna().any():
         chart = build_turnover_chart(turnover, window=WINDOW)
-        chart.data[0].update(visible=True, name='每日退出比例')
+        chart.data[0].update(visible=True, name='每日退出比例', marker={'size': 3})
         chart.update_xaxes(**TIME_AXIS_TICKS)
         turnover_figure = figure_json(chart)
     turnover_text = f'最近 20 个交易日平均退出比例 {turnover_avg:.1%}。' if turnover_avg is not None else '最近 20 日的换手数据不足。'
@@ -283,6 +291,11 @@ def build_factor_view(run, result, manifest, artifacts):
             hovertemplate='%{x}<br>平均收益 %{y:.3%}<br>有效交易日 %{customdata}<extra></extra>',
         ))
         style_chart(bars, height=280, revision='factor-quantile-average')
+        bars.update_traces(width=.52,
+                           marker_color=[DIRECTION_COLORS['up'] if group['value'] > 0
+                                         else DIRECTION_COLORS['down'] if group['value'] < 0 else PALETTE[4]
+                                         for group in groups],
+                           text=[f"{group['value']:+.2%}" for group in groups])
         bars.update_yaxes(tickformat='.2%', side='right', rangemode='tozero')
         group_figure = figure_json(bars)
     evidence.append({**_evidence('quantile_bar', '分位平均收益', '按观察日等权平均 · 前瞻标签',
