@@ -4,8 +4,9 @@ import json
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
+from plotly.subplots import make_subplots
 
-from api.services.chart_theme import apply_theme, empty_annotation_style
+from api.services.chart_theme import SURFACE, TEXT, ZERO, apply_theme, direction_tone, empty_annotation_style
 from portfolio_app.research_charts import DIRECTION_COLORS, PALETTE
 
 
@@ -28,6 +29,15 @@ def style(fig):
     return figure_json(fig)
 
 
+def add_bar_value_column(fig, categories, labels):
+    """Reserve room for values outside a horizontal chart's plotting area."""
+    column_width = max((len(label) for label in labels), default=0) * 8 + 20
+    fig.update_layout(margin={'r': column_width})
+    for category, label in zip(categories, labels):
+        fig.add_annotation(x=1, xref='paper', y=category, yref='y', xanchor='right',
+                           xshift=column_width - 9, text=label, showarrow=False, font={'size': 12})
+
+
 def build_monthly_heatmap(monthly, *, text_format='.1%'):
     if monthly is None or monthly.empty:
         return empty_figure()
@@ -35,27 +45,38 @@ def build_monthly_heatmap(monthly, *, text_format='.1%'):
             for row in monthly.to_numpy()]
     labels = [str(x) for x in monthly.columns]
     years = [str(x) for x in monthly.index]
-    peak = max((abs(value) for row in rows for value in row if value is not None), default=0) or 1
-    small = min((abs(value) for row in rows for value in row if value), default=peak)
-    center_band = min(.001, small / (4 * peak))
+    peak = max((abs(value) for row in rows for label, value in zip(labels, row)
+                if label != '全年' and value is not None), default=0) or 1
     down, up = DIRECTION_COLORS['down'], DIRECTION_COLORS['up']
+
+    def tint(color, fraction):
+        return '#' + ''.join(f'{round(255 + (int(color[i:i + 2], 16) - 255) * fraction):02X}'
+                             for i in (1, 3, 5))
+
+    minimum = min((abs(value) for row in rows for value in row if value), default=peak)
+    center = min(.001, minimum / (4 * peak))
+    scale = [[0, down], [.28, tint(down, .55)], [.5 - center, tint(down, .18)], [.5, '#FFFFFF'],
+             [.5 + center, tint(up, .18)], [.72, tint(up, .55)], [1, up]]
     fig = go.Figure(go.Heatmap(
-        x=labels, y=years, z=rows, zmin=-peak, zmax=peak, xgap=1, ygap=1,
-        colorscale=[[0, down], [.5-center_band, down], [.5, '#FFFFFF'],
-                    [.5+center_band, up], [1, up]],
+        x=labels, y=years, z=rows, zmin=-peak, zmax=peak, xgap=1, ygap=1, colorscale=scale,
         showscale=False, hovertemplate=f'%{{y}} · %{{x}}<br>%{{z:{text_format}}}<extra></extra>',
     ))
     # Category axes position annotations by their zero-based category coordinates.
     for row_index, row in enumerate(rows):
         for column_index, value in enumerate(row):
-            if value is None:
-                continue
             zero = value == 0
-            fig.add_annotation(x=column_index, y=row_index,
-                               text='○ ' + format(value, text_format) if zero else format(value, text_format),
+            if value is None:
+                text = '—'
+            elif zero:
+                text = '○'
+            else:
+                text = format(value, '+' + text_format)
+                if float(text.rstrip('%')) == 0:
+                    precision = int(text_format[1:-1]) + (2 if text_format.endswith('%') else 0)
+                    text = ('+' if value > 0 else '−') + '&lt;' + format(10 ** -precision, text_format)
+            fig.add_annotation(x=column_index, y=row_index, text=text,
                                showarrow=False, captureevents=False,
-                               font={'size': 11, 'color': '#16233A' if zero else '#000000'},
-                               **({'bordercolor': PALETTE[4], 'borderwidth': 1, 'borderpad': 1} if zero else {}))
+                               font={'size': 11, 'color': TEXT if value is None or zero else '#000000'})
     fig.update_layout(
         template='plotly_white',
         plot_bgcolor='#FFFFFF',
@@ -76,13 +97,39 @@ def build_monthly_heatmap(monthly, *, text_format='.1%'):
 def build_return_histogram(histogram):
     if not histogram.get('samples'):
         return empty_figure()
-    fig = go.Figure(go.Bar(x=list(histogram['x']), y=list(histogram['count'])))
+    centers = list(histogram['x'])
+    counts = list(histogram['count'])
     var = float(histogram['var5'])
+    tail = [(center, count) for center, count in zip(centers, counts) if center <= var]
+    bin_width = centers[1] - centers[0] if len(centers) > 1 else None
+    extent = max(map(abs, centers), default=0)
+    colors = [direction_tone(center, extent) for center in centers]
+    fig = make_subplots(rows=2, cols=1, vertical_spacing=.24, row_heights=[.56, .44]) if tail else go.Figure()
+    bounds = [[center - bin_width / 2, center + bin_width / 2] for center in centers] if bin_width else None
+    bin_hover = ('%{customdata[0]:.2%} 至 %{customdata[1]:.2%}' if bounds else '箱中心 %{x:.2%}')
+    bin_hover += '<br><b>%{y:d}</b> 个交易日<extra></extra>'
+    fig.add_trace(go.Bar(x=centers, y=counts, marker_color=colors, customdata=bounds,
+                         showlegend=False, hovertemplate=bin_hover))
+    fig.update_layout(bargap=.28, height=460 if tail else 280, hovermode='closest',
+                      uirevision='strategy-return-distribution' if tail else None,
+                      meta={'var': var, 'samples': int(histogram['samples'])})
     fig.update_xaxes(tickformat='.1%', title_text='日收益率')
-    fig.update_yaxes(title_text='交易日数（日）')
-    fig.add_vline(x=var, line_color=PALETTE[4])
-    fig.add_annotation(x=var, xref='x', y=1.08, yref='paper', xanchor='right',
-                       text=f'VaR 5% · {var:.1%}', showarrow=False)
+    fig.update_yaxes(title_text='交易日数（日）', rangemode='tozero', tickformat='d', nticks=4)
+    fig.add_vline(x=var, line_color=PALETTE[4], line_dash='dash', line_width=1.5,
+                  **({'row': 1, 'col': 1} if tail else {}))
+    fig.add_annotation(x=0, xref='paper', y=1.06, yref='paper', xanchor='left',
+                       text=f'VaR 5% · <b>{var:.2%}</b>', showarrow=False,
+                       bgcolor=SURFACE, bordercolor=ZERO, borderwidth=1, borderpad=4, font={'size': 12})
+    if tail:
+        x, y = zip(*tail)
+        fig.add_trace(go.Bar(x=list(x), y=list(y), width=bin_width * .72 if bin_width else None,
+                             marker_color=colors[:len(x)], customdata=bounds[:len(x)] if bounds else None,
+                             text=[str(value) if value else '' for value in y],
+                             textposition='outside', textfont={'size': 11}, cliponaxis=False,
+                             showlegend=False, hovertemplate=bin_hover), row=2, col=1)
+        fig.update_xaxes(tickformat='.1%', ticklabelstandoff=5, title_text='左尾 · 箱中心 ≤ VaR', row=2, col=1)
+        fig.update_yaxes(title_text='交易日数（日）', tickformat='d',
+                         ticklabelstandoff=5, range=[0, max(y) * 1.25 + 1], row=2, col=1)
     return style(fig)
 
 
@@ -100,9 +147,11 @@ def build_cost_breakdown(metrics):
         title = '成本拆解'
     if not values:
         return empty_figure()
-    fig = go.Figure(go.Bar(x=[v[0] for v in values], y=[v[1] * 100 for v in values]))
+    fig = go.Figure(go.Bar(x=[v[0] for v in values], y=[v[1] * 100 for v in values],
+                           width=.44, text=[f'{value:.2%}' for _, value in values],
+                           textposition='outside', cliponaxis=False, showlegend=False))
     if total is not None and len(values) > 0:
         title += f' · 合计 {total * 100:.2f}%'
     fig.update_layout(title=title)
-    fig.update_yaxes(ticksuffix='%')
+    fig.update_yaxes(ticksuffix='%', rangemode='tozero')
     return style(fig)

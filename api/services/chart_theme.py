@@ -2,7 +2,7 @@
 
 import math
 from numbers import Real
-from portfolio_app.research_charts import PALETTE
+from portfolio_app.research_charts import DIRECTION_COLORS, PALETTE
 
 FONT = 'system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif'
 TEXT = '#16233A'
@@ -10,6 +10,17 @@ MUTED = '#5B6B80'
 SURFACE = '#FFFFFF'
 GRID = '#E4EAF2'
 ZERO = '#CCD6E4'
+REFERENCE = PALETTE[4]
+ACCENT = PALETTE[3]
+
+
+def direction_tone(value, extent):
+    target = DIRECTION_COLORS['up' if value >= 0 else 'down']
+    weight = min(1, abs(value) / extent) if extent else 0
+    return '#' + ''.join(
+        f'{round(int(REFERENCE[i:i+2], 16) * (1 - weight) + int(target[i:i+2], 16) * weight):02X}'
+        for i in (1, 3, 5)
+    )
 
 PROFILES = {
     'result-primary': {
@@ -87,6 +98,13 @@ def apply_profile(fig, name):
     fig.update_layout(**overrides)
     if name == 'result-primary':
         fig.update_layout(**_profile_tick_layout(fig, existing))
+        if fig.layout.hoversubplots == 'axis':
+            fig.data[0].line.color = ACCENT
+            fig.data[0].line.width = 2.35
+            for trace in fig.data:
+                if trace.name == '回撤':
+                    trace.line.color = DIRECTION_COLORS['down']
+                    trace.fillcolor = 'rgba(18,135,111,.16)'
     return fig
 
 
@@ -97,6 +115,7 @@ def layout_theme():
         'paper_bgcolor': SURFACE,
         'plot_bgcolor': SURFACE,
         'colorway': list(PALETTE),
+        'barcornerradius': 3,
         'margin': {'l': 18, 'r': 56, 't': 56, 'b': 44},
         'legend': {'orientation': 'h', 'x': 0, 'y': 1.04, 'yanchor': 'bottom',
                    'font': {'size': 13, 'color': TEXT}},

@@ -5,7 +5,7 @@ import pandas as pd
 
 from api.deps import run_metadata
 from api.services.drawdowns import longest_underwater as _underwater, top_drawdowns
-from api.services.figures import (build_cost_breakdown, build_monthly_heatmap,
+from api.services.figures import (add_bar_value_column, build_cost_breakdown, build_monthly_heatmap,
                                   build_return_histogram, empty_figure, figure_json)
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.research_charts import DIRECTION_COLORS, PALETTE, build_metric_bars, build_performance_chart
@@ -36,11 +36,12 @@ def _primary_chart(curve, trades, drawdowns):
     fig = build_performance_chart(frame, date='date', benchmark=benchmark)
     if drawdowns:
         worst = drawdowns[0]
-        fig.add_vrect(x0=worst['start'], x1=worst['end'], fillcolor='rgba(82,108,147,.12)',
+        fig.add_shape(type='rect', x0=worst['start'], x1=worst['end'], xref='x', y0=0, y1=1,
+                      yref='y2 domain', fillcolor='rgba(82,108,147,.12)',
                       line_width=1, line_color=PALETTE[4], layer='below')
-        fig.add_annotation(x=worst['start'], xref='x', y=1, yref='paper', xanchor='left',
-                           yanchor='top', text=f"最大回撤 {worst['depth']:.1%}", showarrow=False,
-                           font={'size': 12})
+        fig.add_annotation(x=worst['trough'], xref='x', y=0, yref='y2 domain',
+                           yanchor='bottom', text=f"最大回撤 {worst['depth']:.1%}<br>{worst['trough']}", showarrow=False,
+                           font={'size': 11})
     nav_by_date = {row['date']: _number(row['nav']) for row in curve}
     for side, label, color, symbol in (
         ('BUY', '买入成交', DIRECTION_COLORS['up'], 'triangle-up'),
@@ -122,8 +123,13 @@ def build_strategy_view(run, result, manifest, artifacts):
         ]
         sensitivity_chart = build_metric_bars(sensitivity, category='scenario_id', value='total_return')
         sensitivity_chart.update_layout(height=max(300, 140 + 55 * len(sensitivity)))
-        sensitivity_chart.update_xaxes(nticks=5)
-        sensitivity_chart.update_traces(textposition='none')
+        sensitivity_chart.update_xaxes(nticks=4, tickformat='.0%')
+        trace = sensitivity_chart.data[0]
+        trace.textposition = 'none'
+        trace.marker.color = [PALETTE[4] if label == '基准' else color
+                              for label, color in zip(trace.y, trace.marker.color)]
+        sensitivity_chart.update_yaxes(side='left', automargin=True)
+        add_bar_value_column(sensitivity_chart, trace.y, [f'{value:+.2%}' for value in trace.x])
         sensitivity_fig = figure_json(sensitivity_chart)
     else:
         sensitivity_fig = empty_figure()
@@ -131,6 +137,7 @@ def build_strategy_view(run, result, manifest, artifacts):
     values = monthly.drop(columns=['全年'], errors='ignore').stack().dropna()
     monthly_text = (f"{len(values)} 个有效月中 {int((values > 0).sum())} 个为正、{int((values < 0).sum())} 个为负、{int((values == 0).sum())} 个持平，最差月 {values.min():.2%}。"
                     if len(values) >= 3 else '有效月份不足 3 个')
+    monthly_text += ' ○ 表示零收益，— 表示无观测。'
     histogram = return_histogram(curve)
     distribution_text = (f"左尾 VaR 5% {histogram['var5']:.2%}，{histogram['samples']} 个交易日。"
                          if histogram['samples'] else '日收益样本不足。')
