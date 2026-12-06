@@ -13,6 +13,8 @@ type ChartPointer = { time?: string; hoveredObjectId?: string | number }
 type Series = {
   setData: (data: Point[]) => void
   applyOptions: (options: { visible?: boolean; color?: string }) => void
+  createPriceLine: (options: { price: number; color: string; lineStyle: number; lineWidth: number;
+    axisLabelVisible: boolean; title: string }) => { applyOptions: (options: { color: string }) => void }
 }
 type TimeScale = {
   setVisibleLogicalRange: (range: Range) => void
@@ -28,6 +30,7 @@ type Chart = {
   }
   addHistogramSeries: (options: object) => Series
   addLineSeries: (options: object) => Series
+  removeSeries: (series: Series) => void
   timeScale: () => TimeScale
   priceScale: (id: string) => { width: () => number }
   applyOptions: (options: object) => void
@@ -135,21 +138,30 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
   const candleColors = () => ({ upColor: colors.up, wickUpColor: colors.up, downColor: colors.down, wickDownColor: colors.down })
   const candles = priceChart.addCandlestickSeries({ priceFormat, borderVisible: false, lastValueVisible: false, ...candleColors() })
   candles.setData(payload.bars)
-  const volume = volumeChart.addHistogramSeries({ ...noPriceLabel, priceFormat: {
+  const volumes = new Map(payload.volume.map(point => [point.time, point.value]))
+  const recentVolumeMax = Math.max(0, ...times.slice(-63).map(time => volumes.get(time) ?? 0))
+  const volume = volumeChart.addHistogramSeries({ ...noPriceLabel,
+    autoscaleInfoProvider: (defaultScale: () => {priceRange: {minValue: number; maxValue: number}} | null) => {
+      const scale = defaultScale()
+      const range = scales[1].getVisibleLogicalRange()
+      if (scale && range && range.to >= last - 1 && range.from >= last - 63) {
+        return {...scale, priceRange: {...scale.priceRange, maxValue: Math.max(scale.priceRange.maxValue, recentVolumeMax)}}
+      }
+      return scale
+    },
+    priceFormat: {
     type: 'custom', minMove: 1, formatter: (value: number) => {
       const size = Math.abs(value)
       const [scale, magnitude] = size >= 1e9 ? [1e9, 'G'] : size >= 1e6 ? [1e6, 'M']
         : size >= 1e3 ? [1e3, 'k'] : [1, '']
       const compact = value / scale
-      // Keep tick labels inside the shared axis. The readout shows the full volume.
       return `${Number(compact.toFixed(Math.abs(compact) >= 100 ? 0 : 1))}${magnitude}${volumeUnit}`
     },
   } })
-  const volumes = new Map(payload.volume.map(point => [point.time, point.value]))
   function paintVolume() {
     volume.setData(payload.bars.map(({ time, open, close }) => {
       const value = volumes.get(time)
-      return value === undefined ? { time } : { time, value, color: close >= open ? colors.up : colors.down }
+      return value === undefined ? { time } : { time, value, color: (close >= open ? colors.up : colors.down) + 'E6' }
     }))
   }
   paintVolume()
@@ -158,22 +170,25 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
     const seriesFormat = isOverlay ? priceFormat : item.column.startsWith('macd')
       ? { type: 'custom', minMove: .01, formatter: (value: number) => `${value.toFixed(2)}元` }
       : undefined
-    const options = { ...noPriceLabel, visible: false, color: indicatorColor(item, getTheme()),
+    const options = { ...noPriceLabel, visible: !isOverlay, color: indicatorColor(item, getTheme()),
       ...(seriesFormat ? { priceFormat: seriesFormat } : {}) }
     const series = histogram
       ? target.addHistogramSeries(options)
-      : target.addLineSeries({ ...options, lineWidth: 2,
-          lineStyle: item.style === 'dashed' ? 2 : 0 })
+      : target.addLineSeries({ ...options, lineWidth: item.style === 'dashed' ? 1 : 2,
+          lineStyle: item.style === 'dashed' || item.column === 'macd_signal' ? 2 : 0 })
     const data = new Map(item.data.map(point => [point.time, point.value]))
     // Whitespace preserves shared logical indices through indicator warm-up.
-    series.setData(times.map(time => data.has(time) ? { time, value: data.get(time) } : { time }))
-    return { series, item }
+    const points = times.map(time => data.has(time) ? {time, value: data.get(time)} : {time})
+    const paint = () => series.setData(histogram ? points.map(point => point.value === undefined ? point
+      : {...point, color: (point.value >= 0 ? colors.up : colors.down) + 'D9'}) : points)
+    paint()
+    return { series, item, paint }
   }
-  const groups = payload.indicators.map(item => {
-    const isOverlay = item.key === 'MA' || item.key === 'BOLL'
-    return { ...item, isOverlay, lines: item.series.map(series =>
-      addSeries(isOverlay ? priceChart : indicatorChart, series, isOverlay)) }
-  })
+  const overlays = payload.indicators.filter(item => item.key === 'MA' || item.key === 'BOLL')
+    .map(item => ({ key: item.key, lines: item.series.map(series => addSeries(priceChart, series, true)) }))
+  let study: Settings['indicator'] | undefined
+  let studies: ReturnType<typeof addSeries>[] = []
+  let references: ReturnType<Series['createPriceLine']>[] = []
   const markerGroups = new Map<string, Marker>()
   for (const { time: date, id, event_ids, position, shape } of payload.markers) {
     const time = times.findLast(barTime => barTime <= date)
@@ -192,7 +207,20 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
   let current: Range | null = null
   let syncing = false
   let frame = 0
+  let rangeFrame = 0
+  let recentCount: number | undefined
+  let studyMotion: Animation | undefined
   let axis = axisWidth
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+  function stopRangeMotion() {
+    cancelAnimationFrame(rangeFrame)
+  }
+
+  for (const pane of panes) {
+    pane.addEventListener('pointerdown', stopRangeMotion, {capture: true, passive: true})
+    pane.addEventListener('wheel', stopRangeMotion, {capture: true, passive: true})
+  }
 
   function paintFocus() {
     const x = focused && eventsVisible ? scales[0].timeToCoordinate(focused.time) : null
@@ -265,27 +293,71 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
         timeScale: { borderColor: colors.border }, rightPriceScale: { borderColor: colors.border },
       }))
       candles.applyOptions(candleColors())
-      groups.forEach(group => group.lines.forEach(({ series, item }) =>
-        series.applyOptions({ color: indicatorColor(item, theme) })))
+      for (const { series, item, paint } of [...overlays.flatMap(group => group.lines), ...studies]) {
+        series.applyOptions({ color: indicatorColor(item, theme) })
+        if (item.column === 'macd_hist') paint()
+      }
+      references.forEach(line => line.applyOptions({ color: readColor('benchmark', theme) }))
       markers.forEach(marker => { marker.color = marker.position === 'belowBar' ? colors.up : colors.down })
       candles.setMarkers(eventsVisible ? markers : [])
       paintVolume()
       scheduleLayout()
     },
     settings({ overlay, indicator, showEvents }: Settings) {
-      groups.forEach(group => group.lines.forEach(({ series }) =>
-        series.applyOptions({ visible: group.key === (group.isOverlay ? overlay : indicator) })))
+      overlays.forEach(group => group.lines.forEach(({ series }) =>
+        series.applyOptions({ visible: group.key === overlay })))
+      if (study !== indicator) {
+        // The first series on the price scale owns its formatter, even when hidden.
+        syncing = true
+        studies.forEach(({ series }) => indicatorChart.removeSeries(series))
+        studies = payload.indicators.find(item => item.key === indicator)?.series
+          .map(series => addSeries(indicatorChart, series, false)) ?? []
+        const first = studies[0]?.series
+        references = first ? (indicator === 'RSI' ? [30, 70] : [0]).map(price => first.createPriceLine({
+          price, color: readColor('benchmark', getTheme()), lineStyle: 2, lineWidth: 1,
+          axisLabelVisible: false, title: '',
+        })) : []
+        syncing = false
+        study = indicator
+        if (current) {
+          syncing = true
+          scales[2].setVisibleLogicalRange(current)
+          syncing = false
+        }
+        studyMotion?.cancel()
+        studyMotion = reduceMotion.matches ? undefined : panes[2].animate(
+          [{opacity: .62}, {opacity: 1}], {duration: 160, easing: 'ease-out'},
+        )
+      }
       eventsVisible = showEvents
       candles.setMarkers(showEvents ? markers : [])
       scheduleLayout()
     },
     showRecent(count: number) {
-      setRange({ from: Math.max(0, times.length - count), to: last })
+      stopRangeMotion()
+      const previous = current
+      const target = { from: Math.max(0, times.length - count), to: last }
+      const immediate = recentCount === undefined || !previous || reduceMotion.matches
+      recentCount = count
+      if (immediate || !previous) {
+        setRange(target)
+        return
+      }
+      const start = performance.now()
+      const draw = (now: number) => {
+        const progress = reduceMotion.matches ? 1 : Math.min(1, (now - start) / 260)
+        const eased = 1 - (1 - progress) ** 3
+        setRange({from: previous.from + (target.from - previous.from) * eased,
+          to: previous.to + (target.to - previous.to) * eased})
+        if (progress < 1) rangeFrame = requestAnimationFrame(draw)
+      }
+      rangeFrame = requestAnimationFrame(draw)
     },
     focusEvent(id: string | null) {
       focused = id ? markers.find(marker => marker.event_ids.includes(id)) : undefined
       const index = focused && indices.get(focused.time)
       if (index !== undefined && current && (index < current.from + 1 || index > current.to - 1)) {
+        stopRangeMotion()
         const half = (current.to - current.from) / 2
         setRange({ from: index - half, to: index + half })
       }
@@ -294,6 +366,12 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
     destroy() {
       observer.disconnect()
       cancelAnimationFrame(frame)
+      stopRangeMotion()
+      studyMotion?.cancel()
+      for (const pane of panes) {
+        pane.removeEventListener('pointerdown', stopRangeMotion, true)
+        pane.removeEventListener('wheel', stopRangeMotion, true)
+      }
       charts.forEach(chart => chart.remove())
     },
   }
@@ -352,6 +430,6 @@ export function CandleChart({ payload, digits, volumeUnit, range, overlay, indic
       <span>低 {text(bar?.low)}</span><strong>收 {text(bar?.close)} 元</strong>{readout(overlay, digits)}
     </>, true)}
     {pane('成交量', volume, <span>{formatNumber(volumeAtBar?.value ?? null)} {volumeUnit}</span>)}
-    {pane(indicator, study, readout(indicator, 2))}
+    {pane(indicator, study, <>{readout(indicator, 2)}{indicator === 'RSI' && <span>30 / 70 参考</span>}</>)}
   </div>
 }

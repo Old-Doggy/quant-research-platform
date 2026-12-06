@@ -157,10 +157,18 @@
   pointer-events: none;
   color: var(--muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 .readout strong { color: var(--text); }
+.readout strong:first-child { color: var(--chart-accent); }
 .eventLine { grid-row: 2; position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--primary); pointer-events: none; }
 .chartError { color: var(--danger); padding: 10px; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .toolbar button, .settings button {
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+  }
+}
 .attribution { padding: 6px 12px; text-align: right; color: var(--muted); font-size: 11px; }
 .attribution a { text-decoration: underline; text-underline-offset: 2px; }
 

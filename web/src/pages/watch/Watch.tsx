@@ -152,7 +152,10 @@ function Terminal({ data, period, setPeriod, setAsOf, picker, watchlist }: {
   const [indicator, setIndicator] = useState<'MACD' | 'RSI'>('MACD')
   const [overlay, setOverlay] = useState<'MA' | 'BOLL' | 'none'>('MA')
   const [showEvents, setShowEvents] = useState(true)
-  const [range, setRange] = useState({ count: data.payload.zoom.initial_visible_bars })
+  const [range, setRange] = useState(() => ({
+    count: period === '1d' && window.matchMedia('(width < 768px)').matches
+      ? Math.min(data.payload.zoom.initial_visible_bars, 63) : data.payload.zoom.initial_visible_bars,
+  }))
   const terminal = useRef<HTMLDivElement>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenError, setFullscreenError] = useState(false)
