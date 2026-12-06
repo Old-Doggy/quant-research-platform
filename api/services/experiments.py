@@ -4,6 +4,7 @@ import json
 import math
 
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 from api.services.figures import empty_figure, figure_json
 from api.services.factor_view import factor_metrics
@@ -94,20 +95,31 @@ def _align(runs, labels, series):
 
 
 def _overlay(curves, axis_label):
-    if not any(point['y'] is not None for curve in curves for point in curve['points']):
+    visible = [curve for curve in curves if any(point['y'] is not None for point in curve['points'])]
+    if not visible:
         return empty_figure()
-    chart = go.Figure()
-    for index, curve in enumerate(curves):
-        if not any(point['y'] is not None for point in curve['points']):
-            continue
+    factor = axis_label == 'Rank IC'
+    chart = (make_subplots(rows=len(visible), cols=1, shared_xaxes=True, shared_yaxes='columns',
+                           vertical_spacing=.11)
+             if factor else go.Figure())
+    for index, curve in enumerate(visible):
+        dates = [point['x'] for point in curve['points']]
+        values = [point['y'] for point in curve['points']]
         chart.add_scatter(
-            name=curve['label'], x=[point['x'] for point in curve['points']],
-            y=[point['y'] for point in curve['points']], mode='lines', connectgaps=False,
+            name=curve['label'], x=dates, y=values, mode='lines', connectgaps=False,
             line={'color': PALETTE[index], 'dash': ('solid', 'dash', 'dot', 'dashdot')[index], 'width': 2},
+            **({'row': index + 1, 'col': 1} if factor else {}),
         )
-    style_chart(chart, height=380, revision='experiment-comparison')
-    chart.update_xaxes(type='date', tickformat='%Y-%m', nticks=6, tickangle=-30, tickfont={'size': 11})
+    style_chart(chart, height=max(380, len(visible) * 155) if factor else 380, revision='experiment-comparison')
+    chart.update_xaxes(type='date', tickformat='%Y-%m', nticks=4, tickangle=0, tickfont={'size': 11})
     chart.update_yaxes(title_text=axis_label, side='right', tickformat='.2f')
+    if factor:
+        values = [abs(point['y']) for curve in visible for point in curve['points'] if point['y'] is not None]
+        extent = max(.1, max(values) * 1.04)
+        chart.update_yaxes(range=[-extent, extent], nticks=4)
+        chart.update_layout(legend={'entrywidthmode': 'fraction', 'entrywidth': .5})
+    else:
+        chart.add_hline(y=1, line={'dash': 'dot', 'color': PALETTE[4], 'width': 1})
     return figure_json(chart)
 
 

@@ -45,13 +45,26 @@ for (const node of document.querySelectorAll('script[data-figure]')) {
     target.parentElement.tabIndex = 0;
     target.style.minWidth = attribution ? '580px' : '520px';
   }
+  target.style.height = Math.max(target.clientHeight, spec.layout.height || 0) + 'px';
   const layout = {...spec.layout, autosize: true, height: target.clientHeight};
   delete layout.width;
   if (attribution) {
     layout.xaxis = {...layout.xaxis, tickangle: -90, tickfont: {...layout.xaxis.tickfont, size: 11}};
     layout.margin = {...layout.margin, b: 96};
   }
-  Plotly.newPlot(target, spec.data, layout, FIGURE_CONFIG);
+  Plotly.newPlot(target, spec.data, layout, FIGURE_CONFIG).then(plot => {
+    if (layout.uirevision !== 'factor-ic-distribution-qq') return;
+    const bins = plot.calcdata[0] || [];
+    const base = '#526C93';
+    const extent = Math.max(0, ...bins.map(bin => Math.abs(bin.p)));
+    const colors = bins.map(({p}) => {
+      const end = p < 0 ? '#12876F' : '#D0454C';
+      const weight = extent ? Math.min(1, Math.abs(p) / extent) : 0;
+      return '#' + [1, 3, 5].map(i => Math.round(parseInt(base.slice(i, i + 2), 16) * (1 - weight)
+        + parseInt(end.slice(i, i + 2), 16) * weight).toString(16).padStart(2, '0')).join('');
+    });
+    if (colors.length && spec.data[0]?.type === 'histogram') Plotly.restyle(plot, {'marker.color': [colors]}, [0]);
+  });
 }
 function sizeReportPlots() {
   for (const plot of document.querySelectorAll('.js-plotly-plot')) {
@@ -112,6 +125,18 @@ def _figure(figure, index):
     return f'<div class="{css}" id="{name}"></div><script type="application/json" data-figure="{name}">{payload}</script>'
 
 
+def _contribution_details(figure):
+    if figure['layout'].get('uirevision') != 'portfolio-contribution' or not figure['data']:
+        return ''
+    trace = figure['data'][0]
+    rows = ''.join(
+        f'<li>{_text(symbol)} · 期末权重 {weight:.2%} · 毛损益 {amount:,.2f} 元</li>'
+        for symbol, weight, amount in zip(trace['text'], trace['x'], trace['y'], strict=True)
+    )
+    return (f'<details><summary>查看 {len(trace["text"])} 只标的的期末权重与毛损益</summary>'
+            f'<ul aria-label="标的贡献明细">{rows}</ul></details>')
+
+
 def _table_cell(name, key, value):
     if name == 'ic' and key == 'ic' and isinstance(value, (int, float)):
         return f'{value:.4f}'
@@ -159,7 +184,8 @@ def render_report(view, source):
     verdict = ''.join(_metric(item, show_sharpe=run['kind'] == 'portfolio') for item in view['verdict'])
     badges = ''.join(f'<span class="badge">{_text(item["text"])}</span>' for item in view['badges'])
     figures = ''.join(f'<article class="figure"><h3>{_text(item["title"])}</h3>'
-                      f'<p>{_text(item["conclusion"])}</p>{_figure(item["figure"], index)}</article>'
+                      f'<p>{_text(item["conclusion"])}</p>{_figure(item["figure"], index)}'
+                      f'{_contribution_details(item["figure"])}</article>'
                       for index, item in enumerate((item for item in view['evidence']
                                                     if item.get('report', True)), start=1))
     tables = ''.join(_table(name, table) for name, table in view['tables'].items())

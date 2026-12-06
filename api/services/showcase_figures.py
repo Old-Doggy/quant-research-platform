@@ -26,13 +26,22 @@ def showcase_charts(project_id, evidence, artifacts):
     if len(rows) < 2:
         return []
     values = [row['metrics']['annual_return'] for row in rows]
+    annual = project_id == 'model3'
+    if not annual and len(values) == 2:
+        note += f' 从「{labels[0]}」到「{labels[1]}」，变化 {(values[1] - values[0]) * 100:+.2f} 个百分点。'
     plot = go.Figure(go.Bar(
         x=labels, y=values, marker_color=[DIRECTION_COLORS['down' if v < 0 else 'up'] for v in values]
         if project_id == 'model3' else PALETTE[0],
+        marker_pattern_shape=['/' if row['incomplete'] else '' for row in rows] if annual else None,
+        width=.56, text=[f'{value:+.2%}' for value in values], textposition='outside',
+        cliponaxis=False, showlegend=False,
         hovertemplate='%{x}<br>%{y:+.2%}<extra></extra>',
     ))
-    plot.update_layout(template='plotly_white', height=230, margin=dict(l=10, r=46, t=10, b=46))
+    plot.update_layout(template='plotly_white', height=250, margin=dict(l=16, r=54, t=24, b=52))
     plot.update_xaxes(type='category', tickangle=0, tickfont={'size': 11}, automargin=True)
-    plot.update_yaxes(tickformat='.0%', rangemode='tozero', zerolinecolor=COLOR_TOKENS['divider'])
+    lo, hi = min(0, *values), max(0, *values)
+    span = hi - lo or .01
+    plot.update_yaxes(tickformat='.0%', range=[lo - .10 * span if lo < 0 else 0, hi + .18 * span],
+                      zerolinecolor=COLOR_TOKENS['divider'])
     return [{'id': 'annual-returns' if project_id == 'model3' else 'cost-scenarios',
              'title': title, 'note': note, 'figure': style(plot)}]
