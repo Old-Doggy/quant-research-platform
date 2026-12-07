@@ -12,6 +12,7 @@ type Range = { from: number; to: number }
 type ChartPointer = { time?: string; hoveredObjectId?: string | number }
 type Series = {
   setData: (data: Point[]) => void
+  priceToCoordinate: (price: number) => number | null
   applyOptions: (options: { visible?: boolean; color?: string }) => void
   createPriceLine: (options: { price: number; color: string; lineStyle: number; lineWidth: number;
     axisLabelVisible: boolean; title: string }) => { applyOptions: (options: { color: string }) => void }
@@ -115,7 +116,7 @@ function indicatorColor(item: IndicatorSeries, theme: Theme) {
 }
 
 function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload, digits: number, volumeUnit: Props['volumeUnit'],
-  markerLine: HTMLElement, onMarker: Props['onMarker'], onHover: (time: string | undefined) => void) {
+  markerLine: HTMLElement, volumeMid: HTMLElement, onMarker: Props['onMarker'], onHover: (time: string | undefined) => void) {
   let colors = chartColors(getTheme())
   const charts = panes.map((pane, index) => engine.createChart(pane, {
     width: pane.clientWidth,
@@ -141,6 +142,12 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
   candles.setData(payload.bars)
   const volumes = new Map(payload.volume.map(point => [point.time, point.value]))
   const recentVolumeMax = Math.max(0, ...times.slice(-63).map(time => volumes.get(time) ?? 0))
+  const volumeFormat = (value: number) => {
+    const size = Math.abs(value)
+    const [scale, magnitude] = size >= 1e8 ? [1e8, '亿'] : size >= 1e4 ? [1e4, '万'] : [1, '']
+    const compact = value / scale
+    return `${Number(compact.toFixed(Math.abs(compact) >= 100 ? 0 : 1))}${magnitude}${volumeUnit}`
+  }
   const volume = volumeChart.addHistogramSeries({ ...noPriceLabel,
     autoscaleInfoProvider: (defaultScale: () => {priceRange: {minValue: number; maxValue: number}} | null) => {
       const scale = defaultScale()
@@ -150,14 +157,8 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
       }
       return scale
     },
-    priceFormat: {
-    type: 'custom', minMove: 1, formatter: (value: number) => {
-      const size = Math.abs(value)
-      const [scale, magnitude] = size >= 1e8 ? [1e8, '亿'] : size >= 1e4 ? [1e4, '万'] : [1, '']
-      const compact = value / scale
-      return `${Number(compact.toFixed(Math.abs(compact) >= 100 ? 0 : 1))}${magnitude}${volumeUnit}`
-    },
-  } })
+    priceFormat: {type: 'custom', minMove: 1, formatter: volumeFormat},
+  })
   function paintVolume() {
     volume.setData(payload.bars.map(({ time, open, close }) => {
       const value = volumes.get(time)
@@ -240,6 +241,16 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
         charts.forEach(chart => chart.applyOptions({ rightPriceScale: { minimumWidth: axis } }))
       }
       paintFocus()
+      const range = scales[1].getVisibleLogicalRange()
+      const showVolumeMid = panes[1].clientHeight < 55 && range && range.to >= last - 1 && range.from >= last - 63
+      const level = recentVolumeMax / 2
+      const y = showVolumeMid && level > 0 ? volume.priceToCoordinate(level) : null
+      volumeMid.hidden = y == null || y < 8 || y > panes[1].clientHeight - 13
+      if (!volumeMid.hidden) {
+        volumeMid.style.top = `${y}px`
+        volumeMid.style.width = `${axis}px`
+        volumeMid.textContent = volumeFormat(level)
+      }
     })
   }
   function setRange(range: Range) {
@@ -386,6 +397,7 @@ export function CandleChart({ payload, digits, volumeUnit, range, overlay, indic
   const volume = useRef<HTMLDivElement>(null)
   const study = useRef<HTMLDivElement>(null)
   const marker = useRef<HTMLDivElement>(null)
+  const volumeMid = useRef<HTMLSpanElement>(null)
   const [controls, setControls] = useState<Controls | null>(null)
   const [hover, setHover] = useState<string>()
   const [error, setError] = useState(false)
@@ -395,8 +407,9 @@ export function CandleChart({ payload, digits, volumeUnit, range, overlay, indic
     let destroy: (() => void) | undefined
     if (payload.bars.length === 0) return
     loadEngine().then(engine => {
-      if (disposed || !price.current || !volume.current || !study.current || !marker.current) return
-      const chart = mountChart(engine, [price.current, volume.current, study.current], payload, digits, volumeUnit, marker.current, onMarker, setHover)
+      if (disposed || !price.current || !volume.current || !study.current || !marker.current || !volumeMid.current) return
+      const chart = mountChart(engine, [price.current, volume.current, study.current], payload, digits, volumeUnit,
+        marker.current, volumeMid.current, onMarker, setHover)
       destroy = chart.destroy
       setControls(chart)
     }).catch(() => { if (!disposed) setError(true) })
@@ -424,6 +437,7 @@ export function CandleChart({ payload, digits, volumeUnit, range, overlay, indic
   function pane(label: string, ref: RefObject<HTMLDivElement | null>, values: React.ReactNode, main = false) {
     return <section aria-label={label} className={styles.pane}>
       <div className={styles.canvas} ref={ref} />
+      {ref === volume && <span ref={volumeMid} hidden className={styles.volumeMid} />}
       <div className={styles.readout}><strong>{label}</strong>{values}</div>
       {main && <div ref={marker} hidden className={styles.eventLine} data-testid="event-highlight" aria-hidden="true" />}
     </section>
