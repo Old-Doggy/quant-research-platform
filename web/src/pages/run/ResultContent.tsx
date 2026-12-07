@@ -170,7 +170,7 @@ function distributionPanel(figure: Figure, panel: number): Figure {
     data: figure.data.filter(item => (fields(item).xaxis ?? 'x') === xref)
       .map(item => ({...fields(item), xaxis: 'x', yaxis: 'y'})),
     layout: {...layout, height: 286, uirevision: String(layout.uirevision) + '-' + panel,
-      margin: {l: 49, r: 22, t: 20, b: 47},
+      margin: {l: 49, r: 22, t: 28, b: 47},
       xaxis: {...fields(second ? xaxis2 : xaxis), domain: [0, 1], anchor: 'y'},
       yaxis: {...fields(second ? yaxis2 : yaxis), domain: [0, 1], anchor: 'x', side: 'left'},
       annotations: Array.isArray(annotations) ? annotations.filter(inPanel).map(adapt) : [],

@@ -85,8 +85,8 @@ def _ic_evidence(ic, values, average, positive_ratio, sample_guard):
     combined.update_xaxes(title_text='Rank IC', nticks=4, tickformat='.1f', row=1, col=1)
     combined.update_xaxes(title_text='理论正态分位', nticks=4, row=2, col=1)
     if qq['data']:
-        combined.add_annotation(x=.98, y=.96, xref='x2 domain', yref='y2 domain',
-                                xanchor='right', yanchor='top', text='虚线 y=x',
+        combined.add_annotation(x=1, y=1, xref='x2 domain', yref='y2 domain',
+                                xanchor='right', yanchor='bottom', text='虚线 y=x',
                                 showarrow=False, font={'size': 11})
     combined.update_yaxes(title_text='交易日数', nticks=4, tickformat='d', rangemode='tozero', row=1, col=1)
     combined.update_yaxes(title_text='Rank IC', nticks=4, row=2, col=1)
