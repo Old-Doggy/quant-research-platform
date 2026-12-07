@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { get, useDatasets, useLocalSymbols } from '../../app/api'
@@ -76,6 +76,7 @@ const issueLabels: Record<string, string> = {
 }
 
 function Coverage({ detail }: { detail: Detail }) {
+  const scroller = useRef<HTMLDivElement>(null)
   const months = [...new Set(detail.coverage.map(cell => cell.month))].sort()
   const symbols = [...new Set(detail.coverage.map(cell => cell.symbol))]
   const counts = new Map(detail.coverage.map(cell => [`${cell.symbol}/${cell.month}`, cell.days]))
@@ -83,7 +84,11 @@ function Coverage({ detail }: { detail: Detail }) {
     <h2 id="coverage-title">覆盖矩阵</h2>
     {!months.length ? <p className={styles.note}>暂无已记录的覆盖数据。</p> : <>
       <p className={styles.note}>{detail.coverage_basis}{detail.sample_rows != null && ` · ${number(detail.sample_rows)} 行 · ${symbols.length} 标的`} · 已覆盖交易日数 · — 表示无记录<span className={styles.scrollNote}> · 可左右滑动</span></p>
-      <div className={styles.matrix} tabIndex={0} role="group" aria-label="按标的和月份查看覆盖">
+        {months.length > 3 && <div className={styles.matrixJump}>
+          <button type="button" onClick={() => scroller.current?.scrollTo({left: 0})}>首月</button>
+          <button type="button" onClick={() => scroller.current?.scrollTo({left: scroller.current.scrollWidth})}>末月</button>
+        </div>}
+        <div className={styles.matrix} ref={scroller} tabIndex={0} role="group" aria-label="按标的和月份查看覆盖">
         <table aria-label="月度覆盖矩阵">
           <thead><tr><th scope="col">标的</th>{months.map(month => <th key={month} scope="col">{month}</th>)}</tr></thead>
           <tbody>{symbols.map(symbol => <tr key={symbol}><th scope="row">{symbol}</th>

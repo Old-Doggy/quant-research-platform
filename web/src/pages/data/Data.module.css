@@ -63,6 +63,12 @@
 .matrix td[data-zero='true'] { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
 .matrix td[data-recorded='false'] { color: var(--muted); }
 .matrix tbody tr { cursor: auto; }
+.matrixJump { display: none; }
+@media (width <= 768px) {
+  .matrixJump { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+  .matrixJump button { padding-inline: var(--sp-2); color: var(--primary); background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--fs-label); }
+}
 .catalogLayout, .summary { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-3); }
 .summary { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .summary h2 { margin-bottom: var(--sp-1); }
