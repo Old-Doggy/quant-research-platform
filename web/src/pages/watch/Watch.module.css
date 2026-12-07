@@ -150,6 +150,31 @@
   box-sizing: border-box; padding-inline-start: 8px; color: var(--muted); background: var(--surface);
   pointer-events: none; font-size: 11px; }
 .volumeMid::before { content: ''; position: absolute; left: 0; top: 50%; width: 5px; border-top: 1px solid var(--muted); }
+.dateTicks {
+  position: absolute;
+  grid-row: 2;
+  inset: auto 0 0;
+  height: 28px;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--muted);
+  font: 11px/28px var(--font-mono);
+}
+.dateTicks span { position: absolute; transform: translateX(-50%); }
+.studyTicks {
+  position: absolute;
+  grid-row: 2;
+  inset: 0 0 0 auto;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--muted);
+  font: 11px/1 var(--font-mono);
+}
+.studyTicks span { position: absolute; left: 8px; transform: translateY(-50%); }
+.studyTicks span[data-scale-value='30'], .studyTicks span[data-scale-value='70'] {
+  color: var(--text);
+  font-weight: 600;
+}
 .readout {
   grid-row: 1;
   min-width: 0;
