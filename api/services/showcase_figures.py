@@ -27,18 +27,25 @@ def showcase_charts(project_id, evidence, artifacts):
         return []
     values = [row['metrics']['annual_return'] for row in rows]
     annual = project_id == 'model3'
+    tick_labels = labels
     if not annual and len(values) == 2:
-        note += f' 从「{labels[0]}」到「{labels[1]}」，变化 {(values[1] - values[0]) * 100:+.2f} 个百分点。'
+        note = (f'较「{labels[0]}」，「{labels[1]}」的年化收益变化 '
+                f'{(values[1] - values[0]) * 100:+.2f} 个百分点。两者采用同一期间。')
+        # Keep the archive's labels in the hover and API payload.
+        tick_labels = ['基线成本', '2 倍成本']
+    if annual:
+        tick_labels = [f'{row["year"]}*<br>未满年' if row['incomplete'] else row['year'] for row in rows]
     plot = go.Figure(go.Bar(
         x=labels, y=values, marker_color=[DIRECTION_COLORS['down' if v < 0 else 'up'] for v in values]
         if project_id == 'model3' else PALETTE[0],
         marker_pattern_shape=['/' if row['incomplete'] else '' for row in rows] if annual else None,
-        width=.56, text=[f'{value:+.2%}' for value in values], textposition='outside',
+        width=.52 if annual else .32, text=[f'{value:+.2%}' for value in values], textposition='outside',
         cliponaxis=False, showlegend=False,
         hovertemplate='%{x}<br>%{y:+.2%}<extra></extra>',
     ))
     plot.update_layout(template='plotly_white', height=250, margin=dict(l=16, r=54, t=24, b=52))
-    plot.update_xaxes(type='category', tickangle=0, tickfont={'size': 11}, automargin=True)
+    plot.update_xaxes(type='category', tickmode='array', tickvals=labels, ticktext=tick_labels,
+                     tickangle=0, tickfont={'size': 11}, automargin=True)
     lo, hi = min(0, *values), max(0, *values)
     span = hi - lo or .01
     plot.update_yaxes(tickformat='.0%', range=[lo - .10 * span if lo < 0 else 0, hi + .18 * span],
