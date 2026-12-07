@@ -129,6 +129,12 @@ def build_strategy_view(run, result, manifest, artifacts):
         trace.marker.color = [PALETTE[4] if label == '基准' else color
                               for label, color in zip(trace.y, trace.marker.color)]
         sensitivity_chart.update_yaxes(side='left', automargin=True)
+        baseline_value = next((value for label, value in zip(trace.y, trace.x) if label == '基准'), None)
+        if baseline_value is not None:
+            sensitivity_chart.add_vline(x=baseline_value, line_color=PALETTE[4],
+                                        line_dash='dot', line_width=1, layer='below')
+            trace.customdata = [(value - baseline_value) * 100 for value in trace.x]
+            trace.hovertemplate = '%{y}<br>区间收益 %{x:+.2%}<br>较基准 %{customdata:+.2f} 个百分点<extra></extra>'
         add_bar_value_column(sensitivity_chart, trace.y, [f'{value:+.2%}' for value in trace.x])
         sensitivity_fig = figure_json(sensitivity_chart)
     else:
