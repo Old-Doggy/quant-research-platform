@@ -83,6 +83,8 @@ def build_monthly_heatmap(monthly, *, text_format='.1%'):
         paper_bgcolor='#FFFFFF',
         margin={'l': 50, 'r': 12, 't': 20, 'b': 45},
         dragmode=False,
+        height=max(220, 92 + len(years) * 36),
+        uirevision='monthly-matrix',
     )
     fig.layout.template.layout.plot_bgcolor = '#FFFFFF'
     fig.update_xaxes(type='category', tickmode='array', tickvals=labels,
@@ -147,11 +149,25 @@ def build_cost_breakdown(metrics):
         title = '成本拆解'
     if not values:
         return empty_figure()
-    fig = go.Figure(go.Bar(x=[v[0] for v in values], y=[v[1] * 100 for v in values],
-                           width=.44, text=[f'{value:.2%}' for _, value in values],
-                           textposition='outside', cliponaxis=False, showlegend=False))
-    if total is not None and len(values) > 0:
-        title += f' · 合计 {total * 100:.2f}%'
-    fig.update_layout(title=title)
-    fig.update_yaxes(ticksuffix='%', rangemode='tozero')
+    labels = [label for label, _ in values]
+    percentages = [value * 100 for _, value in values]
+    fig = go.Figure(go.Bar(x=labels, y=percentages, width=.25, marker_color=PALETTE[4],
+                           text=[f'{value:.2%}' for _, value in values], textposition='outside',
+                           cliponaxis=False, showlegend=False,
+                           hovertemplate='%{x}<br>%{y:.2f}%<extra></extra>'))
+    zeros = [label for label, value in values if value == 0]
+    if zeros:
+        fig.add_scatter(x=zeros, y=[0] * len(zeros), mode='markers',
+                        marker={'symbol': 'line-ew', 'size': 12, 'color': PALETTE[4],
+                                'line': {'width': 2}}, showlegend=False, hoverinfo='skip')
+    low, high = min(0, *percentages), max(0, *percentages)
+    headroom = (high - low or 1) * .2
+    fig.update_layout(height=220, uirevision='strategy-cost', hovermode='closest',
+                      margin={'l': 20, 'r': 62, 't': 25 if title == '成本拆解' else 46, 'b': 42})
+    if title != '成本拆解':
+        fig.update_layout(title={'text': title, 'font': {'size': 13}, 'x': .05})
+    tick_values = [0] if not any(percentages) else None
+    fig.update_xaxes(type='category', categoryorder='array', categoryarray=labels, tickfont={'size': 12})
+    fig.update_yaxes(ticksuffix='%', range=[low - headroom * .4, high + headroom],
+                     tickvals=tick_values, tickformat='.2~f')
     return style(fig)
