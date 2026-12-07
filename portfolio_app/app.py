@@ -148,8 +148,13 @@ def render_analysis() -> None:
         summary = build_symbol_return_summary(frame)
         st.dataframe(summary, width="stretch", hide_index=True)
         chart = build_metric_bars(summary, category='symbol', value='total_return', title='区间收益')
-        chart.update_traces(textfont={'size': 11})
-        chart.update_xaxes(tickformat='.0%', nticks=4, tickfont={'size': 11})
+        bars = chart.data[0]
+        bars.textposition = 'none'
+        chart.update_layout(margin={'r': 63}, height=max(240, 95 + 35 * len(bars.y)))
+        for symbol, value in zip(bars.y, bars.x):
+            chart.add_annotation(x=1, xref='paper', y=symbol, xshift=55, xanchor='right',
+                                 text=f'{value:+.2%}', showarrow=False, font={'size': 11})
+        chart.update_xaxes(tickformat='.0%', nticks=4, tickfont={'size': 11}, tickangle=0)
         chart.update_yaxes(tickfont={'size': 11})
         st.plotly_chart(chart, width="stretch", config=CHART_CONFIG)
     with quality:
