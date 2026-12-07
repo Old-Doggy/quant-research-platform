@@ -22,7 +22,7 @@ MIN_DISPLAY_ASSETS = 20
 WINDOW = 20
 PAGE_SIZE = 25
 DEMO_NOTICE = '样本不足，仅供流程演示'
-TIME_AXIS_TICKS = {'nticks': 4, 'tickangle': -30, 'tickfont': {'size': 11}}
+TIME_AXIS_TICKS = {'nticks': 4, 'tickangle': 0, 'tickfont': {'size': 11}}
 
 
 def _number(value):
@@ -84,6 +84,10 @@ def _ic_evidence(ic, values, average, positive_ratio, sample_guard):
                                 font={'size': 13}, yshift=5)
     combined.update_xaxes(title_text='Rank IC', nticks=4, tickformat='.1f', row=1, col=1)
     combined.update_xaxes(title_text='理论正态分位', nticks=4, row=2, col=1)
+    if qq['data']:
+        combined.add_annotation(x=.98, y=.96, xref='x2 domain', yref='y2 domain',
+                                xanchor='right', yanchor='top', text='虚线 y=x',
+                                showarrow=False, font={'size': 11})
     combined.update_yaxes(title_text='交易日数', nticks=4, tickformat='d', rangemode='tozero', row=1, col=1)
     combined.update_yaxes(title_text='Rank IC', nticks=4, row=2, col=1)
     if values:
@@ -154,14 +158,20 @@ def _ic_decay_evidence(decay, sample_guard):
     if valid:
         figure = go.Figure(go.Scatter(
             x=[row['horizon'] for row in valid], y=[row['ic_mean'] for row in valid],
-            mode='markers+text', name='IC 均值', marker={'size': 9, 'symbol': 'circle-open'},
+            mode='markers+text', name='IC 均值',
+            marker={'size': 8, 'color': [DIRECTION_COLORS['up'] if row['ic_mean'] > 0
+                                       else DIRECTION_COLORS['down'] if row['ic_mean'] < 0 else PALETTE[4]
+                                       for row in valid]},
             hovertemplate='标签期 %{x} 日<br>IC 均值 %{y:.3f}<br>%{hovertext}<extra></extra>',
             hovertext=[_decay_hover(row) for row in valid],
-            text=[f"{row['ic_mean']:+.3f}" for row in valid], textposition='top center', cliponaxis=False,
+            text=[f"{row['ic_mean']:+.3f}" for row in valid],
+            textposition=['top center' if index % 2 == 0 else 'bottom center' for index in range(len(valid))],
+            textfont={'size': 12}, cliponaxis=False,
         ))
         style_chart(figure, height=280, revision='factor-ic-decay')
         figure.update_layout(hovermode='closest', showlegend=False, margin={'l': 16, 'r': 64, 't': 20, 'b': 48})
-        figure.update_xaxes(title_text='前瞻标签（日）', tickmode='array', tickvals=horizons)
+        figure.update_xaxes(title_text='前瞻标签（日）', tickmode='array', tickvals=horizons,
+                            type='category', categoryorder='array', categoryarray=horizons)
         figure.update_yaxes(title_text='IC 均值', side='right', zeroline=True, rangemode='tozero', tickformat='.3f')
         values = ' → '.join(f"{row['horizon']}日 {row['ic_mean']:.3f}" for row in valid)
         conclusion = f'IC 均值 {values}。{note}'
@@ -278,6 +288,7 @@ def build_factor_view(run, result, manifest, artifacts):
         chart = build_turnover_chart(turnover, window=WINDOW)
         chart.data[0].update(visible=True, name='每日退出比例', marker={'size': 3})
         chart.update_xaxes(**TIME_AXIS_TICKS)
+        chart.update_yaxes(title_text='退出比例', tickformat='.0%')
         turnover_figure = figure_json(chart)
     turnover_text = f'最近 20 个交易日平均退出比例 {turnover_avg:.1%}。' if turnover_avg is not None else '最近 20 日的换手数据不足。'
     evidence.append(_evidence('turnover', '换手', '每日退出比例 · 20 日均值', turnover_text, turnover_figure, sample_guard))
@@ -296,7 +307,7 @@ def build_factor_view(run, result, manifest, artifacts):
                                          else DIRECTION_COLORS['down'] if group['value'] < 0 else PALETTE[4]
                                          for group in groups],
                            text=[f"{group['value']:+.2%}" for group in groups])
-        bars.update_yaxes(tickformat='.2%', side='right', rangemode='tozero')
+        bars.update_yaxes(tickformat='.2%', title_text='平均前瞻收益', side='right', rangemode='tozero')
         group_figure = figure_json(bars)
     evidence.append({**_evidence('quantile_bar', '分位平均收益', '按观察日等权平均 · 前瞻标签',
                     '各组对有记录交易日的分组平均前瞻收益取均值。' if groups else '暂无有效分位收益。',
