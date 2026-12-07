@@ -15,3 +15,7 @@
 
 # The reviewed evidence register checks the exact CSV bytes.
 /public_evidence/*.csv text eol=lf
+
+# Preserve the published checksums of the vendored chart runtime.
+/portfolio_app/chart_assets/lightweight-charts.standalone.production.js text eol=lf
+/web/public/vendor/lightweight-charts.standalone.production.js text eol=lf
