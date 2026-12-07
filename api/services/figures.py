@@ -29,6 +29,17 @@ def style(fig):
     return figure_json(fig)
 
 
+def annotate_drawdown(fig, start, trough, end, depth):
+    fig.add_shape(type='rect', x0=start, x1=end, xref='x', y0=0, y1=1,
+                  yref='y2 domain', fillcolor='rgba(82,108,147,.12)',
+                  line_width=1, line_color=PALETTE[4], layer='below')
+    # Leave the dates on the time axis and the trough visible above the caption.
+    fig.add_annotation(x=0, xref='paper', y=0, yref='paper', xanchor='left',
+                       yanchor='top', yshift=-21, borderpad=0,
+                       text=f'最大回撤 <b>{depth:.1%}</b> · 谷底 {trough}',
+                       showarrow=False, font={'size': 11})
+
+
 def add_bar_value_column(fig, categories, labels):
     """Reserve room for values outside a horizontal chart's plotting area."""
     column_width = max((len(label) for label in labels), default=0) * 8 + 20

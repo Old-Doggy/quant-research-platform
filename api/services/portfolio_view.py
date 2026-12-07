@@ -7,7 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from api.deps import run_metadata
-from api.services.figures import add_bar_value_column, empty_figure, figure_json
+from api.services.figures import add_bar_value_column, annotate_drawdown, empty_figure, figure_json
 from api.services.view_models import _metric, _number, _underwater
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.portfolio_workspace import ENGINE, LIMITATIONS
@@ -15,7 +15,7 @@ from portfolio_app.research_charts import DIRECTION_COLORS, PALETTE, build_perfo
 
 
 TOLERANCE = 1e-6
-TIME_TICKS = {'nticks': 4, 'tickangle': -30, 'tickfont': {'size': 11}}
+TIME_TICKS = {'nticks': 4, 'tickangle': 0, 'tickfont': {'size': 11}}
 TABLE_FIELDS = {
     'orders': {'symbol': '标的', 'side': '方向', 'decision_date': '决策日', 'effective_date': '成交日',
                'status': '状态', 'requested_quantity': '委托数量', 'filled_quantity': '成交数量',
@@ -95,12 +95,8 @@ def _primary(curve):
         start = peaks[peaks].index[-1] if peaks.any() else frame.index[0]
         recovered = drawdowns.loc[trough:].eq(0)
         end = recovered[recovered].index[0] if recovered.any() else frame.index[-1]
-        chart.add_shape(type='rect', x0=frame.at[start, 'date'], x1=frame.at[end, 'date'], xref='x',
-                        y0=0, y1=1, yref='y2 domain',
-                        line_width=1, line_color=PALETTE[4], fillcolor='rgba(82,108,147,.12)', layer='below')
-        chart.add_annotation(x=frame.at[trough, 'date'], xref='x', y=0, yref='y2 domain', yanchor='bottom',
-                             text=f"最大回撤 {drawdowns.at[trough]:.1%}<br>{frame.at[trough, 'date']}",
-                             showarrow=False, font={'size': 11})
+        annotate_drawdown(chart, frame.at[start, 'date'], frame.at[trough, 'date'],
+                          frame.at[end, 'date'], drawdowns.at[trough])
     return figure_json(chart, profile='result-primary')
 
 

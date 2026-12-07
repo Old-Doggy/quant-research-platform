@@ -5,7 +5,7 @@ import pandas as pd
 
 from api.deps import run_metadata
 from api.services.drawdowns import longest_underwater as _underwater, top_drawdowns
-from api.services.figures import (add_bar_value_column, build_cost_breakdown, build_monthly_heatmap,
+from api.services.figures import (add_bar_value_column, annotate_drawdown, build_cost_breakdown, build_monthly_heatmap,
                                   build_return_histogram, empty_figure, figure_json)
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.research_charts import DIRECTION_COLORS, PALETTE, build_metric_bars, build_performance_chart
@@ -36,12 +36,7 @@ def _primary_chart(curve, trades, drawdowns):
     fig = build_performance_chart(frame, date='date', benchmark=benchmark)
     if drawdowns:
         worst = drawdowns[0]
-        fig.add_shape(type='rect', x0=worst['start'], x1=worst['end'], xref='x', y0=0, y1=1,
-                      yref='y2 domain', fillcolor='rgba(82,108,147,.12)',
-                      line_width=1, line_color=PALETTE[4], layer='below')
-        fig.add_annotation(x=worst['trough'], xref='x', y=0, yref='y2 domain',
-                           yanchor='bottom', text=f"最大回撤 {worst['depth']:.1%}<br>{worst['trough']}", showarrow=False,
-                           font={'size': 11})
+        annotate_drawdown(fig, worst['start'], worst['trough'], worst['end'], worst['depth'])
     nav_by_date = {row['date']: _number(row['nav']) for row in curve}
     for side, label, color, symbol in (
         ('BUY', '买入成交', DIRECTION_COLORS['up'], 'triangle-up'),
