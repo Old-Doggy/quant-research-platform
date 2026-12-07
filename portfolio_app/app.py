@@ -7,7 +7,8 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
-from portfolio_app.research_charts import style_chart, build_metric_bars, CHART_CONFIG
+from portfolio_app.design_tokens import COLOR_TOKENS
+from portfolio_app.research_charts import PALETTE, style_chart, build_metric_bars, CHART_CONFIG
 
 from portfolio_app.backtest import compare_symbol_backtests, run_backtest, run_equal_weight_portfolio
 from portfolio_app.capability_mode import capabilities_for, resolve_capability_mode
@@ -18,27 +19,48 @@ from portfolio_app.strategies import STRATEGIES, generate_signal
 SAMPLES = Path(__file__).resolve().parent / "sample_data"
 
 
-def price_chart(frame: pd.DataFrame, symbol: str) -> go.Figure:
-    chart = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.75, 0.25])
-    chart.add_trace(go.Candlestick(x=frame.trade_date, open=frame.open, high=frame.high, low=frame.low, close=frame.close, name=symbol), row=1, col=1)
-    for column, color in (("ma20", "#2563eb"), ("ma60", "#8A6BC6")):
-        chart.add_trace(go.Scatter(x=frame.trade_date, y=frame[column], name=column.upper(), line={"color": color}), row=1, col=1)
-    changes = frame.position.diff().fillna(frame.position)
-    for mask, label, marker, color in ((changes.gt(0), "买入", "triangle-up", "#16804a"), (changes.lt(0), "卖出", "triangle-down", "#dc2626")):
-        chart.add_trace(go.Scatter(x=frame.loc[mask, "trade_date"], y=frame.loc[mask, "close"], mode="markers", name=label, marker={"symbol": marker, "color": color, "size": 10}), row=1, col=1)
-    chart.add_trace(go.Bar(x=frame.trade_date, y=frame.vol.fillna(0), name="成交量", marker_color="#9ca3af"), row=2, col=1)
-    chart.update_layout(height=540, xaxis_rangeslider_visible=False, legend_orientation="h", margin={"l": 12, "r": 12, "t": 35, "b": 12})
-    style_chart(chart, height=chart.layout.height or 360)
+def _dates(chart, frame=None):
+    chart.update_xaxes(tickformat='%Y-%m', hoverformat='%Y-%m-%d', tickangle=0,
+                       nticks=3, tickfont={'size': 11}, ticklabelstandoff=5)
+    if frame is not None and len(frame) > 90:
+        chart.update_xaxes(range=[frame.trade_date.iloc[-90], frame.trade_date.iloc[-1]])
     return chart
+
+
+def price_chart(frame: pd.DataFrame, symbol: str) -> go.Figure:
+    chart = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=.08, row_heights=[.73, .27])
+    up, down = COLOR_TOKENS['up'], COLOR_TOKENS['down']
+    chart.add_trace(go.Candlestick(
+        x=frame.trade_date, open=frame.open, high=frame.high, low=frame.low, close=frame.close, name=symbol,
+        increasing_line_color=up, decreasing_line_color=down,
+    ), row=1, col=1)
+    for column, color, dash in (('ma20', PALETTE[0], 'solid'), ('ma60', PALETTE[2], 'dash')):
+        chart.add_trace(go.Scatter(x=frame.trade_date, y=frame[column], name=column.upper(),
+                                   line={'color': color, 'dash': dash, 'width': 1.8}), row=1, col=1)
+    changes = frame.position.diff().fillna(frame.position)
+    for mask, label, marker, color in ((changes.gt(0), '买入', 'triangle-up', up),
+                                        (changes.lt(0), '卖出', 'triangle-down', down)):
+        chart.add_trace(go.Scatter(x=frame.loc[mask, 'trade_date'], y=frame.loc[mask, 'close'], mode='markers',
+                                   name=label, marker={'symbol': marker, 'color': color, 'size': 8}), row=1, col=1)
+    chart.add_trace(go.Bar(x=frame.trade_date, y=frame.vol, name='成交量', marker_color=PALETTE[4],
+                           showlegend=False, hovertemplate='成交量 %{y:,.0f}<extra></extra>'), row=2, col=1)
+    style_chart(chart, height=440)
+    chart.update_layout(xaxis_rangeslider_visible=False, barcornerradius=2, bargap=.30,
+                        margin={'l': 10, 'r': 16, 't': 50, 'b': 44}, legend={'font': {'size': 11}})
+    chart.update_yaxes(side='right', title_text='价格（元）', tickformat='.2f', tickfont={'size': 11}, row=1, col=1)
+    chart.update_yaxes(side='right', title_text='成交量', tickformat='.2~s', tickfont={'size': 11},
+                       rangemode='tozero', row=2, col=1)
+    return _dates(chart, frame)
 
 
 def equity_chart(frame: pd.DataFrame) -> go.Figure:
     chart = go.Figure()
-    chart.add_trace(go.Scatter(x=frame.trade_date, y=frame.equity, name="策略净值", line={"color": "#2864D7"}))
-    chart.add_trace(go.Scatter(x=frame.trade_date, y=frame.benchmark_equity, name="基准", line={"color": "#6b7280", "dash": "dot"}))
-    chart.update_layout(height=320, legend_orientation="h", margin={"l": 12, "r": 12, "t": 35, "b": 12})
-    style_chart(chart, height=chart.layout.height or 360)
-    return chart
+    chart.add_trace(go.Scatter(x=frame.trade_date, y=frame.equity, name='策略净值', line={'color': PALETTE[0]}))
+    chart.add_trace(go.Scatter(x=frame.trade_date, y=frame.benchmark_equity, name='基准',
+                               line={'color': PALETTE[4], 'dash': 'dot'}))
+    style_chart(chart, height=320)
+    chart.update_yaxes(side='right', title_text='净值', tickformat='.2f', tickfont={'size': 11})
+    return _dates(chart)
 
 
 def load_frame(multi: bool, key: str) -> pd.DataFrame | None:
@@ -94,19 +116,21 @@ def render_dashboard() -> None:
     market, performance, quality = st.tabs(["行情与信号", "净值与回撤", "数据检查"])
     with market:
         if mode == "单股":
-            st.plotly_chart(price_chart(result, symbol), width="stretch")
+            st.caption('默认显示最近 90 根 K 线。双击图表可查看全部记录。')
+            st.plotly_chart(price_chart(result, symbol), width="stretch", config=CHART_CONFIG)
         else:
             st.dataframe(compare_symbol_backtests(frames, strategy.key, threshold, cost), width="stretch", hide_index=True)
         display_frame = result.tail(30).copy()
         display_frame.attrs = {}
         st.dataframe(display_frame, width="stretch", hide_index=True)
     with performance:
-        st.plotly_chart(equity_chart(result), width="stretch")
+        st.plotly_chart(equity_chart(result), width="stretch", config=CHART_CONFIG)
         drawdown = result.equity / result.equity.cummax() - 1
-        chart = go.Figure(go.Scatter(x=result.trade_date, y=drawdown, fill="tozeroy", name="回撤", line={"color": "#b91c1c"}))
-        chart.update_layout(height=260, yaxis_tickformat=".0%", margin={"l": 12, "r": 12, "t": 20, "b": 12})
-        style_chart(chart, title=chart.layout.title.text or '', height=chart.layout.height or 360)
-        st.plotly_chart(chart, width="stretch")
+        chart = go.Figure(go.Scatter(x=result.trade_date, y=drawdown, fill='tozeroy', name='回撤',
+                                     line={'color': COLOR_TOKENS['down']}, fillcolor='rgba(22,131,108,.16)'))
+        style_chart(chart, height=260)
+        chart.update_yaxes(side='right', title_text='回撤（%）', tickformat='.0%', tickfont={'size': 11})
+        st.plotly_chart(_dates(chart), width="stretch", config=CHART_CONFIG)
     with quality:
         st.dataframe(pd.DataFrame([build_data_quality_report(frame)]), width="stretch", hide_index=True)
 
@@ -124,8 +148,10 @@ def render_analysis() -> None:
         summary = build_symbol_return_summary(frame)
         st.dataframe(summary, width="stretch", hide_index=True)
         chart = build_metric_bars(summary, category='symbol', value='total_return', title='区间收益')
-        style_chart(chart, title=chart.layout.title.text or '', height=chart.layout.height or 360)
-        st.plotly_chart(chart, width="stretch")
+        chart.update_traces(textfont={'size': 11})
+        chart.update_xaxes(tickformat='.0%', nticks=4, tickfont={'size': 11})
+        chart.update_yaxes(tickfont={'size': 11})
+        st.plotly_chart(chart, width="stretch", config=CHART_CONFIG)
     with quality:
         report = build_data_quality_report(frame)
         if report["status"] == "通过":
@@ -145,13 +171,15 @@ def render_comparison() -> None:
     cost = st.number_input("单次换手成本", min_value=0.0, max_value=0.02, value=0.001, step=0.0005, key="comparison_cost")
     rows = []
     chart = go.Figure()
-    for strategy in STRATEGIES:
+    for index, strategy in enumerate(STRATEGIES):
         result, metrics = run_backtest(generate_signal(selected, strategy.key), cost)
         rows.append({"策略": strategy.name, **metrics})
-        chart.add_trace(go.Scatter(x=result.trade_date, y=result.equity, name=strategy.name))
-    chart.update_layout(height=420, legend_orientation="h")
-    style_chart(chart, title=chart.layout.title.text or '', height=chart.layout.height or 360)
-    st.plotly_chart(chart, width="stretch")
+        chart.add_trace(go.Scatter(x=result.trade_date, y=result.equity, name=strategy.name,
+                                   line={'dash': ('solid', 'dash', 'dot')[index % 3]}))
+    style_chart(chart, height=360)
+    chart.update_layout(legend={'font': {'size': 11}})
+    chart.update_yaxes(side='right', title_text='净值', tickformat='.2f', tickfont={'size': 11})
+    st.plotly_chart(_dates(chart), width="stretch", config=CHART_CONFIG)
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 
