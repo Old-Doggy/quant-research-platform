@@ -239,7 +239,7 @@ def _contribution(pnl, holdings, account):
     if pnl and end is not None and end > 0 and weights_known:
         chart = go.Figure(go.Scatter(
             x=[values.get(symbol, 0) / end for symbol in pnl], y=list(pnl.values()), text=list(pnl),
-            mode='markers', marker={'size': 9, 'opacity': .82,
+            mode='markers', marker={'size': 10, 'line': {'width': 1.5},
                     'symbol': ['triangle-up-open' if value > 0 else 'triangle-down-open' if value < 0 else 'circle-open'
                                for value in pnl.values()],
                     'color': [DIRECTION_COLORS['up'] if value > 0 else DIRECTION_COLORS['down'] if value < 0 else PALETTE[4]
@@ -247,7 +247,7 @@ def _contribution(pnl, holdings, account):
             hovertemplate='%{text}<br>期末权重 %{x:.2%}<br>毛损益 %{y:,.2f} 元<extra></extra>'))
         style_chart(chart, height=280, revision='portfolio-contribution')
         chart.update_layout(hovermode='closest')
-        chart.update_xaxes(tickformat='.0%', title_text='期末权重')
+        chart.update_xaxes(tickformat='.1~%', title_text='期末权重')
         chart.update_yaxes(side='right', tickformat=',.0f', zeroline=True, title_text='毛损益（元）')
     conclusion = '缺少权重或贡献数据。'
     if chart is not None:
@@ -295,7 +295,7 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
                 display = [('现金', weights['现金']), ('非现金', noncash),
                            *((label, weights[label]) for label in series_names[1:])]
                 chart = go.Figure([go.Scatter(
-                    x=dates, y=values, name=label, mode='lines', visible=True if i < 2 else 'legendonly',
+                    x=dates, y=values, name=label, mode='lines', visible=i < 2, showlegend=i < 2,
                     line={'color': PALETTE[i % len(PALETTE)], 'width': 2, 'dash': 'dash' if i == 1 else 'solid'},
                     hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>',
                 ) for i, (label, values) in enumerate(display)])
@@ -306,13 +306,24 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
                                               hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>')
                                    for i, (label, values) in enumerate(weights.items())])
             style_chart(chart, height=300, revision='portfolio-exposure')
+            if max_series == 6 and len(display) > 2:
+                selectors = [{'label': '现金与非现金', 'method': 'update',
+                              'args': [{'visible': [True, True] + [False] * (len(display) - 2)}]}]
+                for index, (label, _) in enumerate(display[2:], start=2):
+                    selectors.append({'label': label, 'method': 'update',
+                                      'args': [{'visible': [i in (1, index) for i in range(len(display))]}]})
+                chart.update_layout(
+                    margin={'t': 72},
+                    updatemenus=[{'buttons': selectors, 'x': 1, 'xanchor': 'right',
+                                  'y': 1.22, 'yanchor': 'top', 'font': {'size': 11}}],
+                )
             chart.update_xaxes(tickformat='%Y-%m', **TIME_TICKS)
             chart.update_yaxes(range=[0, 1], tickformat='.0%', side='right')
     conclusion = '缺少可核对的持仓与现金快照。'
     if chart is not None:
         conclusion = '现金和标的实际权重合计 100%。'
         if max_series == 6:
-            conclusion += '点击图例查看单个标的或「其他」的权重。'
+            conclusion += '使用图上菜单查看单个标的或「其他」的权重。'
     return _evidence('exposure', '现金与标的暴露', '每日市值 ÷ 当日净值', conclusion, chart)
 
 
@@ -323,11 +334,14 @@ def _cost(ledger, fees, execution=None):
         frame['running_cost'] = frame['cost'].cumsum()
         chart = build_time_series_chart(frame, {'running_cost': '累计费用'}, unit='amount',
                                         height=280, revision='portfolio-cost')
+        chart.update_traces(line_shape='hv', customdata=frame['cost'].tolist(),
+                            hovertemplate='当日费用 %{customdata:,.2f} 元<br>'
+                                          '累计费用 %{y:,.2f} 元<extra></extra>')
         chart.update_xaxes(**TIME_TICKS)
         chart.update_yaxes(side='right', tickformat=',.0f', zeroline=True, title_text='累计费用（元）')
         if not frame.empty:
             chart.add_annotation(x=frame['trade_date'].iloc[-1], y=frame['running_cost'].iloc[-1],
-                                 text=f'{fees:,.0f} 元', xanchor='right', yanchor='bottom', showarrow=False,
+                                 text=f'{fees:,.2f} 元', xanchor='right', yanchor='bottom', showarrow=False,
                                  font={'size': 11})
     conclusion = f'区间累计交易费用 {fees:,.2f} 元。' if fees is not None else '缺少费用记录。'
     if execution:
