@@ -165,14 +165,19 @@ def _ic_decay_evidence(decay, sample_guard):
             hovertemplate='标签期 %{x} 日<br>IC 均值 %{y:.3f}<br>%{hovertext}<extra></extra>',
             hovertext=[_decay_hover(row) for row in valid],
             text=[f"{row['ic_mean']:+.3f}" for row in valid],
-            textposition=['top center' if index % 2 == 0 else 'bottom center' for index in range(len(valid))],
+            textposition='top center',
             textfont={'size': 12}, cliponaxis=False,
         ))
         style_chart(figure, height=280, revision='factor-ic-decay')
-        figure.update_layout(hovermode='closest', showlegend=False, margin={'l': 16, 'r': 64, 't': 20, 'b': 48})
+        figure.update_layout(hovermode='closest', showlegend=False, margin={'l': 16, 'r': 66, 't': 30, 'b': 48})
+        low = min(0, *(row['ic_mean'] for row in valid))
+        high = max(0, *(row['ic_mean'] for row in valid))
+        padding = (high - low or .01) * .18
         figure.update_xaxes(title_text='前瞻标签（日）', tickmode='array', tickvals=horizons,
-                            type='category', categoryorder='array', categoryarray=horizons)
-        figure.update_yaxes(title_text='IC 均值', side='right', zeroline=True, rangemode='tozero', tickformat='.3f')
+                            type='category', categoryorder='array', categoryarray=horizons,
+                            range=[-.5, len(horizons) - .5])
+        figure.update_yaxes(title_text='IC 均值', side='right', zeroline=True, range=[low - padding, high + padding],
+                            tickformat='.3f', ticklabelstandoff=5)
         values = ' → '.join(f"{row['horizon']}日 {row['ic_mean']:.3f}" for row in valid)
         conclusion = f'IC 均值 {values}。{note}'
         figure = figure_json(figure)
@@ -297,7 +302,7 @@ def build_factor_view(run, result, manifest, artifacts):
     if groups:
         bars = go.Figure(go.Bar(
             x=[group['label'] for group in groups], y=[group['value'] for group in groups],
-            text=[f"{group['value']:.2%}" for group in groups], textposition='outside', cliponaxis=False,
+            text=[f"{group['value']:.2%}" for group in groups], textposition='outside', textfont={'size': 12}, cliponaxis=False,
             customdata=[group['days'] for group in groups],
             hovertemplate='%{x}<br>平均收益 %{y:.3%}<br>有效交易日 %{customdata}<extra></extra>',
         ))
@@ -307,7 +312,12 @@ def build_factor_view(run, result, manifest, artifacts):
                                          else DIRECTION_COLORS['down'] if group['value'] < 0 else PALETTE[4]
                                          for group in groups],
                            text=[f"{group['value']:+.2%}" for group in groups])
-        bars.update_yaxes(tickformat='.2%', title_text='平均前瞻收益', side='right', rangemode='tozero')
+        low = min(0, *(group['value'] for group in groups))
+        high = max(0, *(group['value'] for group in groups))
+        headroom = (high - low or .001) * .2
+        bars.update_xaxes(ticklabelstandoff=6)
+        bars.update_yaxes(tickformat='.2%', title_text='平均前瞻收益', side='right',
+                          range=[low - headroom, high + headroom])
         group_figure = figure_json(bars)
     evidence.append({**_evidence('quantile_bar', '分位平均收益', '按观察日等权平均 · 前瞻标签',
                     '各组对有记录交易日的分组平均前瞻收益取均值。' if groups else '暂无有效分位收益。',
