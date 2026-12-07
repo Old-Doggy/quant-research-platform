@@ -136,7 +136,8 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
   const indices = new Map(times.map((time, index) => [time, index]))
   const priceFormat = { type: 'price', precision: digits, minMove: 10 ** -digits }
   const candleColors = () => ({ upColor: colors.up, wickUpColor: colors.up, downColor: colors.down, wickDownColor: colors.down })
-  const candles = priceChart.addCandlestickSeries({ priceFormat, borderVisible: false, lastValueVisible: false, ...candleColors() })
+  const candles = priceChart.addCandlestickSeries({ priceFormat, borderVisible: false,
+    priceLineVisible: false, lastValueVisible: true, ...candleColors() })
   candles.setData(payload.bars)
   const volumes = new Map(payload.volume.map(point => [point.time, point.value]))
   const recentVolumeMax = Math.max(0, ...times.slice(-63).map(time => volumes.get(time) ?? 0))
@@ -152,8 +153,7 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
     priceFormat: {
     type: 'custom', minMove: 1, formatter: (value: number) => {
       const size = Math.abs(value)
-      const [scale, magnitude] = size >= 1e9 ? [1e9, 'G'] : size >= 1e6 ? [1e6, 'M']
-        : size >= 1e3 ? [1e3, 'k'] : [1, '']
+      const [scale, magnitude] = size >= 1e8 ? [1e8, '亿'] : size >= 1e4 ? [1e4, '万'] : [1, '']
       const compact = value / scale
       return `${Number(compact.toFixed(Math.abs(compact) >= 100 ? 0 : 1))}${magnitude}${volumeUnit}`
     },
@@ -170,7 +170,10 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
     const seriesFormat = isOverlay ? priceFormat : item.column.startsWith('macd')
       ? { type: 'custom', minMove: .01, formatter: (value: number) => `${value.toFixed(2)}元` }
       : undefined
+    const rsi = item.column.startsWith('rsi')
     const options = { ...noPriceLabel, visible: !isOverlay, color: indicatorColor(item, getTheme()),
+      ...(rsi ? {autoscaleInfoProvider: () => ({priceRange: {minValue: 0, maxValue: 100}}),
+        priceFormat: {type: 'price', precision: 0, minMove: 1}} : {}),
       ...(seriesFormat ? { priceFormat: seriesFormat } : {}) }
     const series = histogram
       ? target.addHistogramSeries(options)
@@ -315,7 +318,7 @@ function mountChart(engine: Engine, panes: HTMLElement[], payload: ChartPayload,
         const first = studies[0]?.series
         references = first ? (indicator === 'RSI' ? [30, 70] : [0]).map(price => first.createPriceLine({
           price, color: readColor('benchmark', getTheme()), lineStyle: 2, lineWidth: 1,
-          axisLabelVisible: false, title: '',
+          axisLabelVisible: indicator === 'RSI', title: '',
         })) : []
         syncing = false
         study = indicator
@@ -409,7 +412,9 @@ export function CandleChart({ payload, digits, volumeUnit, range, overlay, indic
   const text = (value: number | undefined) => formatPrice(value ?? null, digits)
   const volumeAtBar = payload.volume.find(item => item.time === bar?.time)
   const readout = (key: string, precision: number) => payload.indicators.find(item => item.key === key)?.series.map(line => {
-    const label = line.column === 'macd_signal' ? 'MACD 信号线' : line.column === 'macd_hist' ? 'MACD 柱' : line.label
+    const names: Record<string, string> = {macd_signal: '信号线', macd_hist: '柱',
+      boll_upper20: '上轨', boll_mid20: '中轨', boll_lower20: '下轨'}
+    const label = names[line.column] ?? line.label
     const value = formatPrice(line.data.find(p => p.time === bar?.time)?.value ?? null, precision)
     return <span key={line.column} style={{ color: indicatorColor(line, theme) }}>
       {label} {value}{key === 'MACD' && value !== '—' ? '元' : ''}
