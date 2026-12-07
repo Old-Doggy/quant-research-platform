@@ -117,8 +117,8 @@ def build_strategy_view(run, result, manifest, artifacts):
             names.get(key, f'场景 {index}') for index, key in enumerate(sensitivity['scenario_id'], 1)
         ]
         sensitivity_chart = build_metric_bars(sensitivity, category='scenario_id', value='total_return')
-        sensitivity_chart.update_layout(height=max(300, 140 + 55 * len(sensitivity)))
-        sensitivity_chart.update_xaxes(nticks=4, tickformat='.0%')
+        sensitivity_chart.update_layout(height=max(280, 92 + 43 * len(sensitivity)), margin={'t': 26, 'b': 38})
+        sensitivity_chart.update_xaxes(nticks=4, tickformat='.1~%', ticklabelstandoff=5)
         trace = sensitivity_chart.data[0]
         trace.textposition = 'none'
         trace.marker.color = [PALETTE[4] if label == '基准' else color

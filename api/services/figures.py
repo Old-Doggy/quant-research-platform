@@ -126,11 +126,12 @@ def build_return_histogram(histogram):
     fig.update_layout(bargap=.28, height=460 if tail else 280, hovermode='closest',
                       uirevision='strategy-return-distribution' if tail else None,
                       meta={'var': var, 'samples': int(histogram['samples'])})
-    fig.update_xaxes(tickformat='.1%', title_text='日收益率')
+    fig.update_xaxes(tickformat='.1%', ticklabelstandoff=4, title_text='日收益率（%）')
     fig.update_yaxes(title_text='交易日数（日）', rangemode='tozero', tickformat='d', nticks=4)
     fig.add_vline(x=var, line_color=PALETTE[4], line_dash='dash', line_width=1.5,
                   **({'row': 1, 'col': 1} if tail else {}))
-    fig.add_annotation(x=0, xref='paper', y=1.06, yref='paper', xanchor='left',
+    fig.add_annotation(x=0, xref='x domain', y=1, yref='y domain', xanchor='left',
+                       yanchor='bottom', yshift=5,
                        text=f'VaR 5% · <b>{var:.2%}</b>', showarrow=False,
                        bgcolor=SURFACE, bordercolor=ZERO, borderwidth=1, borderpad=4, font={'size': 12})
     if tail:
@@ -140,7 +141,7 @@ def build_return_histogram(histogram):
                              text=[str(value) if value else '' for value in y],
                              textposition='outside', textfont={'size': 11}, cliponaxis=False,
                              showlegend=False, hovertemplate=bin_hover), row=2, col=1)
-        fig.update_xaxes(tickformat='.1%', ticklabelstandoff=5, title_text='左尾 · 箱中心 ≤ VaR', row=2, col=1)
+        fig.update_xaxes(tickformat='.1%', ticklabelstandoff=5, title_text='左尾收益率（%）', row=2, col=1)
         fig.update_yaxes(title_text='交易日数（日）', tickformat='d',
                          ticklabelstandoff=5, range=[0, max(y) * 1.25 + 1], row=2, col=1)
     return style(fig)
