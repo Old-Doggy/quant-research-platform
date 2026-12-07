@@ -244,7 +244,8 @@ def _contribution(pnl, holdings, account):
         style_chart(chart, height=280, revision='portfolio-contribution')
         chart.update_layout(hovermode='closest')
         chart.update_xaxes(tickformat='.1~%', title_text='期末权重')
-        chart.update_yaxes(side='right', tickformat=',.0f', zeroline=True, title_text='毛损益（元）')
+        chart.update_yaxes(side='right', tickformat=',.0f', ticklabelstandoff=4,
+                           automargin=True, zeroline=True, title_text='毛损益（元）')
     conclusion = '缺少权重或贡献数据。'
     if chart is not None:
         highest, lowest = max(pnl, key=pnl.get), min(pnl, key=pnl.get)
@@ -335,10 +336,11 @@ def _cost(ledger, fees, execution=None):
                             hovertemplate='当日费用 %{customdata:,.2f} 元<br>'
                                           '累计费用 %{y:,.2f} 元<extra></extra>')
         chart.update_xaxes(**TIME_TICKS)
-        chart.update_yaxes(side='right', tickformat=',.0f', zeroline=True, title_text='累计费用（元）')
+        chart.update_yaxes(side='right', tickformat=',.0f', ticklabelstandoff=4,
+                          automargin=True, zeroline=True, title_text='累计费用（元）')
         if not frame.empty:
             chart.add_annotation(x=frame['trade_date'].iloc[-1], y=frame['running_cost'].iloc[-1],
-                                 text=f'{fees:,.2f} 元', xanchor='right', yanchor='bottom', showarrow=False,
+                                 text=f'{fees:,.2f} 元', xanchor='right', yanchor='bottom', yshift=6, showarrow=False,
                                  font={'size': 11})
     conclusion = f'区间累计交易费用 {fees:,.2f} 元。' if fees is not None else '缺少费用记录。'
     if execution:
