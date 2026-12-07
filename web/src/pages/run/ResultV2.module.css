@@ -68,7 +68,7 @@
 .badges [data-tone] { white-space: normal; overflow-wrap: anywhere; }
 .chartTitle { font-size: var(--fs-section); line-height: var(--lh-tight); }
 .chartNote { margin-block: var(--sp-1) var(--sp-3); color: var(--muted); }
-.evidence { align-items: stretch; }
+.evidence { align-items: start; }
 .evidenceCard { display: flex; flex-direction: column; border-radius: 15px; }
 .evidenceHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
 .evidenceHeader h3 { font-size: var(--fs-section); }
@@ -80,7 +80,7 @@
   color: var(--muted);
   font-size: var(--fs-label);
 }
-.evidencePlot { margin-top: auto; min-width: 0; }
+.evidencePlot { min-width: 0; }
 .detail h2 { margin-bottom: var(--sp-2); }
 .detail [role='tablist'] { overflow-x: auto; }
 .detail [role='tab'] { white-space: nowrap; }

@@ -52,6 +52,10 @@ function darkLayout(layout: Fields): Fields {
   return {
     ...layout, ...axes, paper_bgcolor: surface, plot_bgcolor: surface, font: font(layout.font),
     colorway: darkColors(layout.colorway), shapes: darkColors(layout.shapes),
+    ...(Array.isArray(layout.updatemenus) ? {updatemenus: layout.updatemenus.map(item => {
+      const menu = fields(item)
+      return {...menu, bgcolor: surface, bordercolor: axisLine, font: font(menu.font)}
+    })} : {}),
     legend: {...fields(layout.legend), bgcolor: surface, font: font(fields(layout.legend).font)},
     hoverlabel: {...fields(layout.hoverlabel), bgcolor: surface, bordercolor: axisLine,
       font: font(fields(layout.hoverlabel).font)},
@@ -88,16 +92,28 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
 const contributionWeight = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 2})
 const contributionAmount = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2})
 
-function ContributionDetails({figure}: {figure: Figure}) {
-  const [open, setOpen] = useState(false)
+function ContributionDetails({figure, selected, onSelect}: {
+  figure: Figure
+  selected: number[]
+  onSelect: (indices: number[]) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
   const {x, y, text} = fields(figure.data[0])
   if (!Array.isArray(x) || !Array.isArray(y) || !Array.isArray(text)) return null
-  return <details className={styles.contributionDetails} onToggle={event => setOpen(event.currentTarget.open)}>
+  const open = expanded || selected.length > 0
+  const indices = selected.length > 1 ? selected : text.map((_, index) => index)
+  return <details className={styles.contributionDetails} open={open} onToggle={event => {
+    setExpanded(event.currentTarget.open)
+    if (!event.currentTarget.open) onSelect([])
+  }}>
     <summary>查看 {text.length} 只标的的期末权重与毛损益</summary>
+    {open && selected.length > 1 && <p>选中位置有 {selected.length} 只标的。 <button type="button"
+      onClick={() => {setExpanded(true); onSelect([])}}>查看全部</button></p>}
     {open && <table aria-label="标的贡献明细">
       <thead><tr><th scope="col">标的</th><th scope="col">期末权重</th><th scope="col">毛损益（元）</th></tr></thead>
-      <tbody>{text.map((symbol: string, index) => <tr key={symbol}>
-        <th scope="row">{symbol}</th>
+      <tbody>{indices.map(index => <tr key={text[index]} data-highlighted={selected.includes(index)}>
+        <th scope="row"><button type="button" aria-pressed={selected.includes(index)}
+          onClick={() => onSelect([index])}>{text[index]}</button></th>
         <td>{contributionWeight.format(x[index])}</td>
         <td data-direction={y[index] > 0 ? 'up' : y[index] < 0 ? 'down' : undefined}>
           {y[index] > 0 ? '+' : ''}{contributionAmount.format(y[index])}
@@ -254,6 +270,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   const [mounted, setMounted] = useState(false)
   const [width, setWidth] = useState<number>()
   const [graph, setGraph] = useState<HTMLElement>()
+  const [contributionSelection, setContributionSelection] = useState<number[]>([])
   const theme = useTheme()
   const {pathname} = useLocation()
   const dark = theme === 'dark' && !pathname.startsWith('/reports/')
@@ -288,9 +305,25 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     observer.observe(container.current)
     return () => observer.disconnect()
   }, [fitContainer, scrollRegion])
-  const chartHeight = Math.max(height, typeof figure.layout.height === 'number' ? figure.layout.height : 0)
+  const figureHeight = typeof figure.layout.height === 'number' ? figure.layout.height : 0
+  const compactCard = ['monthly-matrix', 'strategy-cost'].includes(String(figure.layout.uirevision))
+  const chartHeight = compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
   const compact = width != null && width < 480
-  const data = useMemo(() => chartData(figure, dark, compact), [figure, dark, compact])
+  const contribution = figure.layout.uirevision === 'portfolio-contribution'
+  const data = useMemo(() => {
+    const traces = chartData(figure, dark, compact)
+    if (contribution && contributionSelection.length && traces[0]?.type === 'scatter') {
+      const trace = traces[0]
+      const index = contributionSelection[0]
+      const x = Array.isArray(trace.x) ? trace.x[index] : undefined
+      const y = Array.isArray(trace.y) ? trace.y[index] : undefined
+      if (typeof x === 'number' && typeof y === 'number') {
+        traces.push({type: 'scatter', mode: 'markers', x: [x], y: [y], hoverinfo: 'skip', showlegend: false,
+          marker: {symbol: 'circle-open', size: 18, color: readColor('primary', dark ? 'dark' : 'light'), line: {width: 2}}})
+      }
+    }
+    return traces
+  }, [figure, dark, compact, contribution, contributionSelection])
   const layout = useMemo(() => {
     const source = structuredClone(figure.layout)
     const themed = dark ? darkLayout(source) : source
@@ -322,7 +355,14 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       autosize: displayWidth == null, width: displayWidth, height: chartHeight,
     } as Partial<Layout>
   }, [figure, width, chartHeight, dark, scrollRegion, compact])
-  const plot = mounted ? <Plot className={styles.plot} onClick={onClick}
+  const selectContribution = (event: Readonly<PlotMouseEvent>) => {
+    const point = event.points.find(item => item.curveNumber === 0)
+    const {x, y} = fields(figure.data[0])
+    if (point && Array.isArray(x) && Array.isArray(y)) {
+      setContributionSelection(x.flatMap((value, index) => value === point.x && y[index] === point.y ? [index] : []))
+    }
+  }
+  const plot = mounted ? <Plot className={styles.plot} onClick={contribution ? selectContribution : onClick}
     onInitialized={(initial, element) => {
       setGraph(element)
       if (icDistribution) colorIcBins(initial, element, dark)
@@ -345,7 +385,8 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   return <div className={styles.chart} ref={node => {
     container.current = node
     mountPoint.current = node
-  }}>{plot}{figure.layout.uirevision === 'portfolio-contribution' && <ContributionDetails figure={figure} />}</div>
+  }}>{plot}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
+    onSelect={setContributionSelection} />}</div>
 }
 const detailStatus: Record<string, string> = { ...runStatus, ...orderStatus, ...quality }
 
