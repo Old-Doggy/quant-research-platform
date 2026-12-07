@@ -56,6 +56,7 @@ function ExperimentComparison({ kind, submitted, runs, setSearch }: {
   const [sort, setSort] = useState('recent')
   const comparison = useComparison(submitted, kind)
   const view = comparison.data
+  const seriesLabels = (view?.figure.layout.meta as {series_labels?: string[]} | undefined)?.series_labels
   const label = kindLabels[kind]
   const chartTitle = kind === 'factor' ? 'IC 时序' : '净值曲线'
   const searchText = query.trim().toLowerCase()
@@ -133,7 +134,13 @@ function ExperimentComparison({ kind, submitted, runs, setSearch }: {
       <Panel aria-label={chartTitle}>
         <h2>{chartTitle}</h2>
         <p className={styles.note}>{view.curves.some(curve => curve.downsample) ? '日期对齐后统一降采样，缺口保留。' : '按日期对齐，缺口保留。'}</p>
-        <Chart figure={view.figure} height={380} />
+        <Chart figure={view.figure} height={380} fitContainer />
+        {Array.isArray(seriesLabels) && <details className={styles.seriesNames}>
+          <summary>查看完整曲线名称</summary>
+          <ol>{seriesLabels.map((label, index) =>
+            <li key={index}>{label}</li>,
+          )}</ol>
+        </details>}
       </Panel>
       <div className={styles.results}>
         <Panel aria-label="指标差异">

@@ -2,6 +2,9 @@
 .workspace h2 { font-size: var(--fs-section); }
 .pageHeading > header { margin-bottom: 0; }
 .note, .scrollHint { color: var(--muted); font-size: var(--fs-label); }
+.seriesNames { margin-top: var(--sp-2); color: var(--muted); font-size: var(--fs-label); overflow-wrap: anywhere; }
+.seriesNames summary { cursor: pointer; color: var(--primary); }
+.seriesNames ol { padding-inline-start: var(--sp-5); }
 .sectionHeader, .actions, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 .sectionHeader { justify-content: space-between; }
 .filters {

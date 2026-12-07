@@ -2,6 +2,7 @@
 
 import json
 import math
+from html import escape
 
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -105,9 +106,11 @@ def _overlay(curves, axis_label):
     for index, curve in enumerate(visible):
         dates = [point['x'] for point in curve['points']]
         values = [point['y'] for point in curve['points']]
+        label = f'曲线 {index + 1}'
         chart.add_scatter(
-            name=curve['label'], x=dates, y=values, mode='lines', connectgaps=False,
+            name=label, x=dates, y=values, mode='lines', connectgaps=False,
             line={'color': PALETTE[index], 'dash': ('solid', 'dash', 'dot', 'dashdot')[index], 'width': 2},
+            hovertemplate=f'{label} · {escape(curve["label"])}<br>%{{x|%Y-%m-%d}} · %{{y:.4f}}<extra></extra>',
             **({'row': index + 1, 'col': 1} if factor else {}),
         )
     style_chart(chart, height=max(380, len(visible) * 155) if factor else 380, revision='experiment-comparison')
@@ -118,8 +121,15 @@ def _overlay(curves, axis_label):
         extent = max(.1, max(values) * 1.04)
         chart.update_yaxes(range=[-extent, extent], nticks=4)
         chart.update_layout(legend={'entrywidthmode': 'fraction', 'entrywidth': .5})
+        for index, axis in enumerate(chart.select_yaxes()):
+            chart.add_annotation(
+                x=0, y=1, xref='paper', yref=f'{axis.plotly_name.replace("axis", "")} domain',
+                text=f'曲线 {index + 1}', xanchor='left', yanchor='bottom',
+                showarrow=False, font={'size': 11},
+            )
     else:
         chart.add_hline(y=1, line={'dash': 'dot', 'color': PALETTE[4], 'width': 1})
+    chart.update_layout(meta={'series_labels': [curve['label'] for curve in visible]})
     return figure_json(chart)
 
 
