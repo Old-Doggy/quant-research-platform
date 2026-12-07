@@ -39,16 +39,20 @@ def showcase_charts(project_id, evidence, artifacts):
         x=labels, y=values, marker_color=[DIRECTION_COLORS['down' if v < 0 else 'up'] for v in values]
         if project_id == 'model3' else PALETTE[0],
         marker_pattern_shape=['/' if row['incomplete'] else '' for row in rows] if annual else None,
-        width=.52 if annual else .32, text=[f'{value:+.2%}' for value in values], textposition='outside',
+        width=.52 if annual else .32,
         cliponaxis=False, showlegend=False,
         hovertemplate='%{x}<br>%{y:+.2%}<extra></extra>',
     ))
-    plot.update_layout(template='plotly_white', height=250, margin=dict(l=16, r=54, t=24, b=52))
+    plot.update_layout(template='plotly_white', height=250, margin=dict(l=16, r=54, t=24, b=55))
+    for label, value in zip(labels, values):
+        plot.add_annotation(x=label, y=value, text=f'{value:+.2%}', showarrow=False,
+                            yanchor='bottom' if value >= 0 else 'top', yshift=5 if value >= 0 else -5,
+                            borderpad=0, font={'size': 11})
     plot.update_xaxes(type='category', tickmode='array', tickvals=labels, ticktext=tick_labels,
-                     tickangle=0, tickfont={'size': 11}, automargin=True)
+                     tickangle=0, tickfont={'size': 11}, ticklabelstandoff=5, automargin=True)
     lo, hi = min(0, *values), max(0, *values)
     span = hi - lo or .01
-    plot.update_yaxes(tickformat='.0%', range=[lo - .10 * span if lo < 0 else 0, hi + .18 * span],
+    plot.update_yaxes(tickformat='.0%', range=[lo - .20 * span if lo < 0 else 0, hi + .20 * span],
                       zerolinecolor=COLOR_TOKENS['divider'])
     return [{'id': 'annual-returns' if project_id == 'model3' else 'cost-scenarios',
              'title': title, 'note': note, 'figure': style(plot)}]
