@@ -344,12 +344,13 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       ? [.16, .5, .84].map(fraction => dates[Math.round((dates.length - 1) * fraction)])
       : undefined
     const attribution = themed.uirevision === 'portfolio-attribution'
+    const legendStyle = compact && isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}
     const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 580 : 520) : width
     return {
       ...themed, ...compactDates,
       ...(compact
         ? {
-            legend: {...legend, entrywidthmode: 'fraction', entrywidth: 0.5,
+            legend: {...legend, entrywidthmode: 'fraction', entrywidth: 0.5, ...legendStyle,
               font: {...fields(legend.font), size: 11}},
           }
         : {}),

@@ -165,7 +165,7 @@ def _ic_decay_evidence(decay, sample_guard):
             hovertemplate='标签期 %{x} 日<br>IC 均值 %{y:.3f}<br>%{hovertext}<extra></extra>',
             hovertext=[_decay_hover(row) for row in valid],
             text=[f"{row['ic_mean']:+.3f}" for row in valid],
-            textposition='top center',
+            textposition=['bottom center' if row['horizon'] == 5 else 'top center' for row in valid],
             textfont={'size': 12}, cliponaxis=False,
         ))
         style_chart(figure, height=280, revision='factor-ic-decay')

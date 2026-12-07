@@ -44,8 +44,9 @@ def showcase_charts(project_id, evidence, artifacts):
         hovertemplate='%{x}<br>%{y:+.2%}<extra></extra>',
     ))
     plot.update_layout(template='plotly_white', height=250, margin=dict(l=16, r=54, t=24, b=55))
-    for label, value in zip(labels, values):
-        plot.add_annotation(x=label, y=value, text=f'{value:+.2%}', showarrow=False,
+    # Plotly treats numeric year strings in annotations as category indices.
+    for index, value in enumerate(values):
+        plot.add_annotation(x=index, y=value, text=f'{value:+.2%}', showarrow=False,
                             yanchor='bottom' if value >= 0 else 'top', yshift=5 if value >= 0 else -5,
                             borderpad=0, font={'size': 11})
     plot.update_xaxes(type='category', tickmode='array', tickvals=labels, ticktext=tick_labels,
