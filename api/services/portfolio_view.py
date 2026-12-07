@@ -315,6 +315,9 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
                     updatemenus=[{'buttons': selectors, 'x': 1, 'xanchor': 'right',
                                   'y': 1, 'yanchor': 'bottom', 'pad': {'b': 32}, 'font': {'size': 11}}],
                 )
+            if max_series != 6:
+                # Stacked archive reports have up to ten entries. Keep the legend above the data.
+                chart.update_layout(height=360, margin={'t': 128})
             chart.update_xaxes(tickformat='%Y-%m', **TIME_TICKS)
             chart.update_yaxes(range=[0, 1], tickformat='.0%', side='right')
     conclusion = '缺少可核对的持仓与现金快照。'

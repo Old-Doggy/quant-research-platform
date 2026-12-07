@@ -85,7 +85,12 @@
   :global(#root):has(.report) :global(nav[aria-label="主导航"]),
   :global(#root):has(.report) :global([class*="_context_"]),
   .report button, .actions, .tableInfo, .tableHint { display: none !important; }
-  :global(main):has(.report) { padding: 0; max-width: none; background: var(--surface); }
+  :global(main):has(.report) {
+    width: 182mm;
+    max-width: 100%;
+    padding: 0;
+    background: var(--surface);
+  }
   .report { display: block; }
   .report > header, .report > section { margin-block-end: var(--sp-2); padding: var(--sp-2); }
   .report h2, .report h3 { break-after: avoid; }
