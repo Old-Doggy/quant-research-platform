@@ -146,8 +146,9 @@
 .pane:first-of-type { height: 318px; }
 .pane:last-of-type { height: 135px; }
 .canvas { grid-row: 2; min-height: 0; min-width: 0; overflow: hidden; }
-.volumeMid { grid-row: 2; position: absolute; inset-inline-end: 0; transform: translateY(-50%);
-  padding-inline-start: 8px; color: var(--muted); background: var(--surface); pointer-events: none; font-size: 11px; }
+.volumeMid { grid-row: 2; position: absolute; inset-inline-end: 0; z-index: 3; transform: translateY(-50%);
+  box-sizing: border-box; padding-inline-start: 8px; color: var(--muted); background: var(--surface);
+  pointer-events: none; font-size: 11px; }
 .volumeMid::before { content: ''; position: absolute; left: 0; top: 50%; width: 5px; border-top: 1px solid var(--muted); }
 .readout {
   grid-row: 1;
