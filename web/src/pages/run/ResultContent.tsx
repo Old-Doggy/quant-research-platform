@@ -345,11 +345,14 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       : undefined
     const attribution = themed.uirevision === 'portfolio-attribution'
     const stacked = themed.uirevision === 'portfolio-exposure' && figure.data.some(trace => fields(trace).stackgroup)
-    const legendStyle = compact && isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}
+    const legendStyle = {
+      ...(isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}),
+      ...(narrow && !stacked ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
+    }
     const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 580 : 520) : width
     return {
       ...themed, ...compactDates,
-      ...(stacked && !compact ? {legend: {...legend, entrywidthmode: 'fraction', entrywidth: .2}} : {}),
+      ...(stacked && !compact ? {legend: {...legend, entrywidthmode: 'pixels', entrywidth: 0}} : {}),
       ...(compact
         ? {
             legend: {...legend, entrywidthmode: 'fraction', entrywidth: 0.5, ...legendStyle,
