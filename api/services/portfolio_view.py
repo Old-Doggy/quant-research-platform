@@ -313,9 +313,10 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
                     selectors.append({'label': label, 'method': 'update',
                                       'args': [{'visible': [i in (1, index) for i in range(len(display))]}]})
                 chart.update_layout(
-                    margin={'t': 72},
+                    margin={'t': 90},
+                    legend={'y': 1.07, 'yanchor': 'bottom'},
                     updatemenus=[{'buttons': selectors, 'x': 1, 'xanchor': 'right',
-                                  'y': 1.22, 'yanchor': 'top', 'font': {'size': 11}}],
+                                  'y': 1, 'yanchor': 'bottom', 'pad': {'b': 32}, 'font': {'size': 11}}],
                 )
             chart.update_xaxes(tickformat='%Y-%m', **TIME_TICKS)
             chart.update_yaxes(range=[0, 1], tickformat='.0%', side='right')
