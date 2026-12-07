@@ -114,8 +114,9 @@ def _overlay(curves, axis_label):
             **({'row': index + 1, 'col': 1} if factor else {}),
         )
     style_chart(chart, height=max(380, len(visible) * 155) if factor else 380, revision='experiment-comparison')
-    chart.update_xaxes(type='date', tickformat='%Y-%m', nticks=4, tickangle=0, tickfont={'size': 11})
-    chart.update_yaxes(title_text=axis_label, side='right', tickformat='.2f')
+    chart.update_xaxes(type='date', tickformat='%Y-%m', nticks=4, tickangle=0,
+                       tickfont={'size': 11}, ticklabelstandoff=4)
+    chart.update_yaxes(title_text=axis_label, side='right', tickformat='.2f', ticklabelstandoff=5)
     if factor:
         values = [abs(point['y']) for curve in visible for point in curve['points'] if point['y'] is not None]
         extent = max(.1, max(values) * 1.04)

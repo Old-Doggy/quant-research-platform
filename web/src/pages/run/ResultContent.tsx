@@ -297,14 +297,14 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     void relayout(graph, { shapes: dark ? darkColors(next) : structuredClone(next) })
   }, [graph, highlight, shapes, width, dark])
   useEffect(() => {
-    if ((!fitContainer && !scrollRegion) || !container.current) return
+    if (!container.current) return
     const observer = new ResizeObserver(([entry]) => {
       const size = Math.floor(entry.contentRect.width)
       if (size > 0) setWidth(size)
     })
     observer.observe(container.current)
     return () => observer.disconnect()
-  }, [fitContainer, scrollRegion])
+  }, [])
   const figureHeight = typeof figure.layout.height === 'number' ? figure.layout.height : 0
   const compactCard = ['monthly-matrix', 'strategy-cost'].includes(String(figure.layout.uirevision))
   const chartHeight = compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
@@ -330,6 +330,14 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     // 窄容器使用两列图例，给净值和回撤保留绘图区。
     const legend = fields(themed.legend)
     const xaxis = fields(themed.xaxis)
+    const narrow = width != null && width < 300
+    const horizontalDates = (axis: Fields) => ({
+      ...axis, tickangle: 0, nticks: narrow ? 2 : Math.min(4, Number(axis.nticks ?? 4)),
+      tickfont: {...fields(axis.tickfont), size: 11}, ticklabelstandoff: 4,
+    })
+    const compactDates = compact ? Object.fromEntries(Object.entries(themed)
+      .filter(([key, axis]) => /^xaxis\d*$/.test(key) && fields(axis).tickformat === '%Y-%m')
+      .map(([key, axis]) => [key, horizontalDates(fields(axis))])) : {}
     const isNav = 'yaxis2' in themed && themed.hoversubplots === 'axis'
     const dates = compact && isNav ? fields(figure.data[0]).x : null
     const positions = Array.isArray(dates) && dates.length >= 3
@@ -338,7 +346,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     const attribution = themed.uirevision === 'portfolio-attribution'
     const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 580 : 520) : width
     return {
-      ...themed,
+      ...themed, ...compactDates,
       ...(compact
         ? {
             legend: {...legend, entrywidthmode: 'fraction', entrywidth: 0.5,
@@ -346,10 +354,10 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
           }
         : {}),
       xaxis: {
-        ...xaxis,
+        ...xaxis, ...fields(compactDates.xaxis),
         ...(compact && isNav ? {nticks: 3, ...(positions ? {tickmode: 'array', tickvals: positions} : {})} : {}),
         ...(attribution ? {tickangle: -90} : {}),
-        tickfont: {...fields(xaxis.tickfont), size: compact && isNav ? 11 : Math.max(11, Number(fields(xaxis.tickfont).size ?? 13))},
+        tickfont: {...fields(xaxis.tickfont), size: compact && (isNav || compactDates.xaxis) ? 11 : Math.max(11, Number(fields(xaxis.tickfont).size ?? 13))},
       },
       ...(attribution ? {margin: {...fields(themed.margin), b: 100}} : {}),
       autosize: displayWidth == null, width: displayWidth, height: chartHeight,
