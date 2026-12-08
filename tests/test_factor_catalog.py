@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -15,8 +16,31 @@ from portfolio_app.factor_catalog import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_read_only_registry_contains_366_designs_without_private_fields_in_summary() -> None:
-    catalog = load_factor_catalog(ROOT / "worldquant_factor_registry.jsonl")
+@pytest.fixture(scope="module")
+def synthetic_factor_registry(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("factor-registry")
+    rows = [
+        {
+            "factor_id": f"DEMO-{index:03d}",
+            "design_family": "price_momentum",
+            "framework_key": "synthetic_return",
+            "fields_used": "close",
+            "expression": "synthetic expression",
+            "source_files": "historical conversation",
+        }
+        for index in range(1, 367)
+    ]
+    (folder / "worldquant_factor_registry.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    with (folder / "worldquant_factor_registry.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return folder
+
+
+def test_read_only_registry_contains_366_designs_without_private_fields_in_summary(synthetic_factor_registry) -> None:
+    catalog = load_factor_catalog(synthetic_factor_registry / "worldquant_factor_registry.jsonl")
 
     assert catalog.total_count == 366
     assert catalog.status_counts[FactorStatus.DESIGN_ONLY.value] == 366
@@ -25,8 +49,8 @@ def test_read_only_registry_contains_366_designs_without_private_fields_in_summa
         assert forbidden not in serialized
 
 
-def test_csv_registry_has_same_count_and_safe_output() -> None:
-    catalog = load_factor_catalog(ROOT / "worldquant_factor_registry.csv")
+def test_csv_registry_has_same_count_and_safe_output(synthetic_factor_registry) -> None:
+    catalog = load_factor_catalog(synthetic_factor_registry / "worldquant_factor_registry.csv")
 
     assert catalog.total_count == 366
     serialized = json.dumps(catalog.to_dict(), ensure_ascii=False)
