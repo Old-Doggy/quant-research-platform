@@ -16,6 +16,7 @@ from portfolio_app.evidence import (
 )
 from portfolio_app.projects import RESEARCH_PROJECTS, get_evidence_layers, get_project, get_project_detail
 from portfolio_app.strategies import generate_signal
+from tests.research_fixture import research_fixture_root
 
 
 def sample_frame(rows: int = 100) -> pd.DataFrame:
@@ -136,16 +137,16 @@ def test_research_projects_expose_explicit_evidence_layers():
     ]
 
 
-def test_model7_evidence_loader_reads_published_artifacts():
-    evidence = load_model7_evidence(".")
+def test_model7_evidence_loader_reads_published_artifacts(research_fixture_root):
+    evidence = load_model7_evidence(research_fixture_root)
     assert evidence["available"] is True
     assert evidence["candidate_id"]
     assert evidence["selection_validation"]["annual"] > 0
     assert evidence["periods"]["full"]["days"] > 0
 
 
-def test_all_model_evidence_has_explicit_status_and_metrics():
-    evidence = load_all_model_evidence(".")
+def test_all_model_evidence_has_explicit_status_and_metrics(research_fixture_root):
+    evidence = load_all_model_evidence(research_fixture_root)
     assert set(evidence) == {"model1", "model2", "model3", "model4", "model5", "model6"}
     assert evidence["model1"]["status"] == "validated"
     assert evidence["model2"]["status"] == "review_required"
@@ -155,8 +156,8 @@ def test_all_model_evidence_has_explicit_status_and_metrics():
     assert evidence["model6"]["status"] == "review_required"
 
 
-def test_model_comparison_rows_include_models_one_to_seven_and_preserve_status():
-    rows = build_model_comparison_rows(".")
+def test_model_comparison_rows_include_models_one_to_seven_and_preserve_status(research_fixture_root):
+    rows = build_model_comparison_rows(research_fixture_root)
     assert [row["key"] for row in rows] == [f"model{number}" for number in range(1, 8)]
     assert rows[1]["status"] == "review_required"
     assert rows[5]["status"] == "review_required"
@@ -165,8 +166,8 @@ def test_model_comparison_rows_include_models_one_to_seven_and_preserve_status()
     assert all(row["period"] for row in rows)
 
 
-def test_research_artifact_manifest_exposes_real_downloadable_evidence():
-    manifest = build_research_artifact_manifest(".")
+def test_research_artifact_manifest_exposes_real_downloadable_evidence(research_fixture_root):
+    manifest = build_research_artifact_manifest(research_fixture_root)
 
     assert [item["key"] for item in manifest] == [f"model{number}" for number in range(1, 8)]
     for item in manifest:

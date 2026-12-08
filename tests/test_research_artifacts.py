@@ -4,13 +4,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from portfolio_app.research_artifacts import build_research_artifact_views
+from tests.research_fixture import research_fixture_root
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_private_artifact_adapter_covers_real_results_without_private_payloads():
-    views = {item["model_id"]: item for item in build_research_artifact_views(ROOT, public_only=False)}
+def test_private_artifact_adapter_covers_real_results_without_private_payloads(research_fixture_root):
+    views = {item["model_id"]: item for item in build_research_artifact_views(research_fixture_root, public_only=False)}
 
     assert list(views) == [f"model{number}" for number in range(1, 8)]
     assert views["model1"]["curve_status"] == "available"
@@ -32,7 +33,7 @@ def test_private_artifact_adapter_covers_real_results_without_private_payloads()
     assert views["model7"]["trade_evidence_status"] == "runtime_symbols_private"
 
 
-def test_adapter_never_returns_paths_parameters_or_target_positions():
+def test_adapter_never_returns_paths_parameters_or_target_positions(research_fixture_root):
     forbidden = {
         "path",
         "source_path",
@@ -54,7 +55,7 @@ def test_adapter_never_returns_paths_parameters_or_target_positions():
             for item in value:
                 yield from walk(item)
 
-    for view in build_research_artifact_views(ROOT, public_only=False):
+    for view in build_research_artifact_views(research_fixture_root, public_only=False):
         for key, value in walk(view):
             assert key not in forbidden
             if isinstance(value, str):
