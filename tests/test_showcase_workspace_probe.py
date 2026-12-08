@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
-from uuid import uuid4
 
 import pytest
 
@@ -80,8 +78,8 @@ def test_project_switch_rebuilds_context_and_stale_action_is_rejected():
         decode_showcase_action({"schema": 1, "context_id": original["context_id"], "action": "open_detail"}, switched)
 
 
-def test_frontend_copy_is_external_and_html_is_offline():
-    target = Path("D:/Python_project") / f"quant_v4_stage21_06_frontend_{uuid4().hex}" / "showcase"
+def test_frontend_copy_is_external_and_html_is_offline(tmp_path):
+    target = tmp_path / "showcase"
     prepare_showcase_frontend(target)
     assert (target / "index.html").is_file()
     assert (target / "showcase.js").is_file()
@@ -89,7 +87,6 @@ def test_frontend_copy_is_external_and_html_is_offline():
         prepare_showcase_frontend(target)
     with pytest.raises(ValueError):
         prepare_showcase_frontend(ROOT / "tools" / "probes" / "do-not-create-showcase")
-    shutil.rmtree(target.parent)
     html = showcase_html(build_showcase_state(ROOT))
     assert "window.__SHOWCASE_STATE__" in html
     assert "PUBLIC REDACTED" in html

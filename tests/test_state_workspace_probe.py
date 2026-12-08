@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
-from uuid import uuid4
 
 import pytest
 
@@ -95,8 +93,8 @@ def test_state_html_contains_accessible_detail_controls_and_all_recovery_copy():
     assert '<script src="http' not in html
 
 
-def test_frontend_copy_is_external_and_non_overwriting():
-    target = Path("D:/Python_project") / f"quant_v4_stage21_07_frontend_{uuid4().hex}" / "state"
+def test_frontend_copy_is_external_and_non_overwriting(tmp_path):
+    target = tmp_path / "state"
     prepare_state_frontend(target)
     assert (target / "index.html").is_file()
     assert (target / "state.js").is_file()
@@ -104,7 +102,6 @@ def test_frontend_copy_is_external_and_non_overwriting():
         prepare_state_frontend(target)
     with pytest.raises(ValueError):
         prepare_state_frontend(ROOT / "tools" / "probes" / "do-not-create-state")
-    shutil.rmtree(target.parent, ignore_errors=True)
 
 
 def test_state_probe_does_not_reference_private_runtime_or_local_data():

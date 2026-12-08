@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
-from uuid import uuid4
 
 import pytest
 
@@ -75,8 +73,8 @@ def test_invalid_action_and_stale_context_are_rejected():
         decode_factor_action({"schema": 1, "context_id": "old", "action": "open_result"}, state)
 
 
-def test_frontend_copy_is_external_and_non_overwriting():
-    target = Path("D:/Python_project") / f"quant_v4_stage21_04_frontend_{uuid4().hex}" / "factor"
+def test_frontend_copy_is_external_and_non_overwriting(tmp_path):
+    target = tmp_path / "factor"
     prepare_factor_frontend(target)
     assert (target / "index.html").is_file()
     assert (target / "factor.js").is_file()
@@ -84,7 +82,6 @@ def test_frontend_copy_is_external_and_non_overwriting():
         prepare_factor_frontend(target)
     with pytest.raises(ValueError):
         prepare_factor_frontend(ROOT / "tools" / "probes" / "do-not-create-factor")
-    shutil.rmtree(target.parent, ignore_errors=True)
 
 
 def test_factor_probe_does_not_reference_private_runtime_or_local_data():
