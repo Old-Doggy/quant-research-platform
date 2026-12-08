@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ChartFrame } from '../../components/ui/ChartFrame'
 import { Panel } from '../../components/ui/Panel'
@@ -61,6 +62,23 @@ function Drawdowns({ rows, active, onSelect }: {
       </table>
     </div> : <p className={styles.muted}>暂无可识别回撤区间。</p>}
   </section>
+}
+
+function moveDetailTab(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const key = event.key
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'Home' && key !== 'End') return
+  const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:enabled'))
+  const current = tabs.findIndex(tab => tab === event.target)
+  if (current < 0) return
+
+  // Move focus before the user can enter the selected panel. Radix normally
+  // defers arrow-key focus, which can pull focus away from a row or its drawer.
+  event.preventDefault()
+  const forward = (key === 'ArrowRight') !== (getComputedStyle(event.currentTarget).direction === 'rtl')
+  const next = key === 'Home' ? 0 : key === 'End' ? tabs.length - 1
+    : (current + (forward ? 1 : -1) + tabs.length) % tabs.length
+  tabs[next].focus()
 }
 
 export function StrategyResult({ view }: { view: View }) {
@@ -130,7 +148,7 @@ export function StrategyResult({ view }: { view: View }) {
     <Panel className={`${styles.detail} ${v2.detail}`} aria-label="策略明细">
       <h2>策略明细</h2>
       <Tabs.Root ref={detailTabs} value={tab} onValueChange={setTab}>
-        <Tabs.List className={styles.tabs}><Tabs.Trigger value="trades">买卖事件</Tabs.Trigger>
+        <Tabs.List className={styles.tabs} onKeyDownCapture={moveDetailTab}><Tabs.Trigger value="trades">买卖事件</Tabs.Trigger>
           <Tabs.Trigger value="positions">持仓</Tabs.Trigger><Tabs.Trigger value="limitations">限制</Tabs.Trigger></Tabs.List>
         <Tabs.Content value="trades"><TablePanel id={runId} name="trades" jump={jump}
           selected={trade?.index} onSelect={selectTrade} /></Tabs.Content>
