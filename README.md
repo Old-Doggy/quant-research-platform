@@ -63,7 +63,15 @@ $env:CI = '1'  # 使用 Playwright 安装的 Chromium
 pwsh -NoProfile -File scripts/run_checks.ps1 -Fixture
 ```
 
-CI 使用合成行情、合成作品证据与临时运行目录，Python 3.12 与 3.13 两个版本都在跑这套门禁。
+离线门禁使用合成行情、合成作品证据与临时运行目录，并在本机端口 5173 直接运行交付版 Web 构建。运行前请留出该端口。
+
+完整 Python 回归可单独运行：
+
+```powershell
+python -m pytest tests -ra
+```
+
+Python 3.12 和 3.13 的 CI 都执行离线门禁与完整 Python 回归。曲线测试读取仓库已有的公开聚合曲线，私有产物解析与注册表测试使用独立生成的合成输入。
 
 ## 目录
 
