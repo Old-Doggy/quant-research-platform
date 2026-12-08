@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import copy
 from pathlib import Path
-import shutil
-from uuid import uuid4
 
 import pytest
 
@@ -88,8 +86,8 @@ def test_only_a_current_event_selection_enters_python_state():
         decode_watch_selection(stale, state)
 
 
-def test_frontend_is_external_and_never_overwrites_existing_files():
-    target = Path("D:/Python_project") / f"quant_v4_stage21_03_{uuid4().hex}" / "watch"
+def test_frontend_is_external_and_never_overwrites_existing_files(tmp_path):
+    target = tmp_path / "watch"
     prepare_watch_frontend(target)
     assert (target / "index.html").is_file()
     assert (target / "watch.js").is_file()
@@ -97,7 +95,6 @@ def test_frontend_is_external_and_never_overwrites_existing_files():
         prepare_watch_frontend(target)
     with pytest.raises(ValueError):
         prepare_watch_frontend(ROOT / "tools" / "probes" / "do-not-create-watch")
-    shutil.rmtree(target.parent, ignore_errors=True)
 
 
 def test_probe_isolation_does_not_reference_production_or_private_runtime():

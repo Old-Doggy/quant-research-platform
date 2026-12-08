@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import shutil
-from uuid import uuid4
 
 import pytest
 
@@ -78,8 +76,8 @@ def test_action_boundary_accepts_current_context_and_rejects_stale_or_unknown_ac
         decode_strategy_action({"schema": 1, "context_id": state["context_id"], "action": "run_private"}, state)
 
 
-def test_frontend_copy_is_external_and_non_overwriting():
-    target = Path("D:/Python_project") / f"quant_v4_stage21_05_frontend_{uuid4().hex}" / "strategy"
+def test_frontend_copy_is_external_and_non_overwriting(tmp_path):
+    target = tmp_path / "strategy"
     prepare_strategy_frontend(target)
     assert (target / "index.html").is_file()
     assert (target / "strategy.js").is_file()
@@ -87,7 +85,6 @@ def test_frontend_copy_is_external_and_non_overwriting():
         prepare_strategy_frontend(target)
     with pytest.raises(ValueError):
         prepare_strategy_frontend(ROOT / "tools" / "probes" / "do-not-create-strategy")
-    shutil.rmtree(target.parent)
 
 
 def test_strategy_probe_does_not_reference_private_runtime_or_local_data():
