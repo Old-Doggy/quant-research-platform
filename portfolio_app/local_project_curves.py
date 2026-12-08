@@ -1,6 +1,7 @@
 """Daily historical research results for the local project detail view only."""
 from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,31 @@ def validate_curve(frame, date, *, nav=None, returns=None, initial_value=None):
     dd = values / values.cummax().clip(lower=1) - 1
     return [dict(date=d.strftime('%Y-%m-%d'), value=float(v), drawdown=float(r))
             for d, v, r in zip(dates, values, dd)]
+
+
+def _load_published_curve(root, model_id, layer, empty):
+    """Read the previously published aggregate for this exact scenario."""
+    folder = (Path(root).resolve() / 'public_evidence' / 'curves')
+    published = folder / f'{model_id}--{layer}.json'
+    invalid = {**empty, 'status': 'missing_or_invalid'}
+    try:
+        if published.resolve() != published:
+            return invalid
+        content = published.read_bytes()
+        record = json.loads(content)
+        if record['model'] != model_id or record['scenario'] != layer:
+            return invalid
+        frame = pd.DataFrame(record['points'])
+        points = validate_curve(frame, 'date', nav='value', initial_value=1.)
+        if not np.allclose(frame['drawdown'], [point['drawdown'] for point in points], rtol=0, atol=1e-12):
+            return invalid
+        result = dict(status='available', points=points, source=published.name,
+                      sha256=sha256(content).hexdigest(), first_day_included=True)
+        if 'metrics' in record:
+            result['metrics'] = record['metrics']
+        return result
+    except (OSError, ValueError, KeyError, TypeError):
+        return invalid
 
 
 def load_project_curve(root, model_id, layer):
@@ -72,6 +98,8 @@ def load_project_curve(root, model_id, layer):
             return dict(status='available',points=points,source='model2_global_pool_curves.csv + model2_10_trend_low_drawdown_wfo_folds.csv',
                 sha256=sha256(content+folds_bytes+metrics_bytes).hexdigest(),first_day_included=True,
                 metrics=dict(annual_return=float(matched.wfo_annual),sharpe=float(matched.wfo_sharpe),max_drawdown=float(matched.wfo_max_drawdown)))
+        except FileNotFoundError:
+            return _load_published_curve(root, model_id, layer, empty)
         except (OSError, ValueError, KeyError, pd.errors.ParserError):
             return {**empty,'status':'missing_or_invalid'}
     spec = specs.get((model_id, layer))
@@ -85,6 +113,8 @@ def load_project_curve(root, model_id, layer):
             frame = frame.loc[pd.to_numeric(frame.cost_multiplier).eq(1 if layer == 'cost_x1' else 2)]
         points = validate_curve(frame, 'trade_date', nav=nav, returns=returns,
                                 initial_value=1.0 if nav == 'nav' else None)
+    except FileNotFoundError:
+        return _load_published_curve(root, model_id, layer, empty)
     except (OSError, ValueError, KeyError, pd.errors.ParserError):
         return {**empty, 'status': 'missing_or_invalid'}
     return dict(status='available', points=points, source=Path(relative).name,
