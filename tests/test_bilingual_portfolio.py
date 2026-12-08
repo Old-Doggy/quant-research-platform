@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 
 from portfolio_app.portfolio_content import build_portfolio_content, list_public_artifacts
+from tests.evidence_fixture import evidence_root
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,8 +33,10 @@ def test_portfolio_content_rejects_unknown_language():
         raise AssertionError("unknown language must be rejected")
 
 
-def test_public_artifact_index_is_allowlisted_and_local_to_public_roots():
-    artifacts = list_public_artifacts(ROOT)
+def test_public_artifact_index_is_allowlisted_and_local_to_public_roots(tmp_path):
+    shutil.copytree(evidence_root() / "public_evidence", tmp_path / "public_evidence")
+    shutil.copytree(ROOT / "portfolio_app/sample_data", tmp_path / "portfolio_app/sample_data")
+    artifacts = list_public_artifacts(tmp_path)
     assert artifacts
     assert all(item["path"].startswith(("public_evidence/", "portfolio_app/sample_data/")) for item in artifacts)
     assert not any("data/output" in item["path"] or "模型7/output" in item["path"] for item in artifacts)
