@@ -23,7 +23,14 @@ def tearsheet_availability(curve) -> dict[str, bool]:
 
 
 def _tearsheet_colorscale() -> list[list[object]]:
-    return [[0.0, COLOR_TOKENS["down"]], [0.5, "#FFFFFF"], [1.0, COLOR_TOKENS["up"]]]
+    surface = COLOR_TOKENS['surface']
+    def tint(color):
+        channels = [int(color[offset:offset + 2], 16) for offset in (1, 3, 5)]
+        base = [int(surface[offset:offset + 2], 16) for offset in (1, 3, 5)]
+        return '#' + ''.join(f'{round((component + background) / 2):02x}'
+                             for component, background in zip(channels, base))
+
+    return [[0.0, tint(COLOR_TOKENS['down'])], [0.5, surface], [1.0, tint(COLOR_TOKENS['up'])]]
 
 
 _RESEARCH_GLOBALS = (
@@ -162,41 +169,51 @@ def _render_single_strategy_result_payload(
         availability = tearsheet_availability(archived_curve)
         monthly = monthly_returns(archived_curve)
         histogram = return_histogram(archived_curve, bins=31)
-        monthly_column, histogram_column = st.columns(2)
-        with monthly_column:
-            st.caption('月度收益 · 含交易成本 · 由归档逐日收益连乘')
-            if not availability['monthly']:
-                st.info('有效月份不足 3 个，暂不展示月度收益热力图。')
-            else:
-                values = monthly.to_numpy(dtype=float)
-                extent = float(np.nanmax(np.abs(values))) or 1.0
-                text = [["" if pd.isna(value) else f"{value:.2%}" for value in row] for row in values]
-                figure = go.Figure(go.Heatmap(
-                    z=values, x=[*range(1, 13), '全年'], y=[str(year) for year in monthly.index],
-                    text=text, texttemplate='%{text}', colorscale=_tearsheet_colorscale(),
-                    zmin=-extent, zmax=extent,
-                    showscale=False, hovertemplate='%{y}年 %{x}月<br>收益 %{text}<extra></extra>',
-                ))
-                style_chart(figure, height=300, revision=f'monthly-{state.run_id}')
-                figure.update_layout(margin=dict(l=18, r=18, t=24, b=32))
+        st.caption('月度收益 · 含交易成本 · 由归档逐日收益连乘')
+        if not availability['monthly']:
+            st.info('有效月份不足 3 个，暂不展示月度收益热力图。')
+        else:
+            values = monthly.to_numpy(dtype=float)
+            extent = float(np.nanmax(np.abs(values))) or 1.0
+            text = [["" if pd.isna(value) else f"{value:.2%}" for value in row] for row in values]
+            months = [f'{month}月' for month in range(1, 13)] + ['全年']
+            figure = go.Figure(go.Heatmap(
+                z=values, x=months, y=[str(year) for year in monthly.index],
+                text=text, texttemplate='%{text}',
+                textfont=dict(size=11, color=COLOR_TOKENS['text']),
+                colorscale=_tearsheet_colorscale(), zmin=-extent, zmax=extent,
+                xgap=2, ygap=2, showscale=False, hoverongaps=False,
+                hovertemplate='%{y}年 · %{x}<br>收益 %{text}<extra></extra>',
+            ))
+            style_chart(figure, height=max(168, len(monthly) * 26 + 72), revision=f'monthly-{state.run_id}')
+            figure.update_layout(margin=dict(l=58, r=12, t=12, b=40))
+            figure.update_xaxes(type='category', tickmode='array', tickvals=months,
+                                tickangle=0, tickfont=dict(size=11), fixedrange=True)
+            figure.update_yaxes(type='category', tickmode='array', tickvals=figure.data[0].y,
+                                showgrid=False, fixedrange=True)
+            st.caption('空格表示缺测，窄屏可横滑查看全年。')
+            with st.container(key='strategy-monthly-grid'):
                 st.plotly_chart(figure, width='stretch', config=CHART_CONFIG,
                                 key=f'monthly-returns-{state.run_id}')
-        with histogram_column:
-            if histogram['samples'] < 60:
-                st.info('样本不足 60 个交易日，分布仅作描述')
-            else:
-                centers = histogram['x']
-                colors = [COLOR_TOKENS['down'] if center < 0 else COLOR_TOKENS['up'] for center in centers]
-                figure = go.Figure(go.Bar(
-                    x=centers, y=histogram['count'], marker_color=colors,
-                    hovertemplate='日收益 %{x:.2%}<br>交易日数 %{y}<extra></extra>',
-                ))
-                figure.add_vline(x=histogram['var5'], line_dash='dash', line_color=COLOR_TOKENS['warning'],
-                                 annotation_text=f"VaR 5% {histogram['var5']:.2%}")
-                style_chart(figure, height=300, revision=f'histogram-{state.run_id}')
-                figure.update_layout(margin=dict(l=18, r=18, t=24, b=42))
-                st.plotly_chart(figure, width='stretch', config=CHART_CONFIG,
-                                key=f'daily-return-histogram-{state.run_id}')
+
+        st.caption('日收益分布')
+        if histogram['samples'] < 60:
+            st.info('样本不足 60 个交易日，分布仅作描述')
+        else:
+            centers = histogram['x']
+            colors = [COLOR_TOKENS['down'] if center < 0 else COLOR_TOKENS['up'] for center in centers]
+            figure = go.Figure(go.Bar(
+                x=centers, y=histogram['count'], marker_color=colors,
+                hovertemplate='日收益 %{x:.2%}<br>交易日数 %{y}<extra></extra>',
+            ))
+            figure.add_vline(x=histogram['var5'], line_dash='dash', line_color=COLOR_TOKENS['warning'])
+            st.caption(f"VaR 5% · {histogram['var5']:.2%}（图中虚线）")
+            style_chart(figure, height=300, revision=f'histogram-{state.run_id}')
+            figure.update_layout(margin=dict(l=66, r=18, t=16, b=60), bargap=.22, barcornerradius=3)
+            figure.update_xaxes(title='日收益', tickformat='.1%', nticks=5, tickangle=0)
+            figure.update_yaxes(title='交易日数', tickformat='d', rangemode='tozero')
+            st.plotly_chart(figure, width='stretch', config=CHART_CONFIG,
+                            key=f'daily-return-histogram-{state.run_id}')
     with trades_tab:
         trade_frame = build_strategy_result_trade_frame(details)
         if trade_frame.empty:
@@ -238,9 +255,11 @@ def _render_single_strategy_result_payload(
             if {'scenario_id', 'total_return'}.issubset(sensitivity.columns):
                 shown = sensitivity.copy()
                 shown['场景'] = shown.scenario_id.map(lambda v: str(v).replace('baseline','基准').replace('transaction-cost-','费率 ').replace('slippage-bps-','滑点（基点） ').replace('parameter-neighbor-','参数邻域 ').replace('neighbor-','邻域 ').replace('fast_window','短期窗口').replace('slow_window','长期窗口').replace('execution-policy-next_day_open','次日开盘执行'))
-                st.plotly_chart(build_metric_bars(shown, category='场景', value='total_return',
-                    title='参数与成本场景 · 区间收益', revision=f'sensitivity-{state.run_id}'),
-                    width='stretch', config=CHART_CONFIG)
+                st.caption('窄屏可横滑查看完整场景，或展开下方表格。')
+                with st.container(key='strategy-sensitivity-grid'):
+                    st.plotly_chart(build_metric_bars(shown, category='场景', value='total_return',
+                        title='参数与成本场景 · 区间收益', revision=f'sensitivity-{state.run_id}'),
+                        width='stretch', config=CHART_CONFIG)
             with st.expander('场景数据明细'):
                 st.dataframe(sensitivity, width="stretch", hide_index=True)
     with limits_tab:
@@ -275,6 +294,10 @@ def _render_explicit_research_workspace(route_state) -> None:
       [data-testid="stMainBlockContainer"] h1 {font-size:1.7rem;}
       [data-testid="stMainBlockContainer"] h3 {font-size:1.1rem;}
       [data-testid="stMetricValue"] {font-size:1.45rem;overflow-wrap:anywhere;}
+      .st-key-strategy-monthly-grid,
+      .st-key-strategy-sensitivity-grid {overflow-x:auto;}
+      .st-key-strategy-monthly-grid [data-testid="stElementContainer"] {min-width:780px;}
+      .st-key-strategy-sensitivity-grid [data-testid="stElementContainer"] {min-width:540px;}
       @media(max-width:640px){[data-testid="stMainBlockContainer"]{padding:2.8rem 1rem 1rem;}}
     </style>''')
     is_portfolio = route_state.active_workspace == "portfolio"

@@ -85,7 +85,7 @@ def build_turnover_chart(frame: pd.DataFrame, *, window: int = 20,
                          revision: str = 'turnover') -> go.Figure:
     """Daily membership exits are discrete observations, not a price path."""
     daily = pd.to_numeric(frame['turnover'], errors='coerce')
-    fig = go.Figure(go.Scatter(x=frame.trade_date, y=daily, name='每日退出比例 · 点击查看',
+    fig = go.Figure(go.Scatter(x=frame.trade_date, y=daily, name='每日退出比例',
         mode='markers', visible='legendonly' if daily.rolling(window, min_periods=window).mean().notna().any() else True,
         marker=dict(color=PALETTE[4], size=4),
         connectgaps=False,
@@ -97,7 +97,7 @@ def build_turnover_chart(frame: pd.DataFrame, *, window: int = 20,
     fig.update_layout(margin=dict(l=18, r=64, t=48, b=38),
         legend=dict(y=1.02, yanchor='bottom', x=0))
     fig.update_yaxes(range=[0, 1.05], tickvals=[0, .5, 1], tickformat='.0%', side='right')
-    fig.update_xaxes(tickformat='%Y-%m', tickangle=0, nticks=6,
+    fig.update_xaxes(tickformat='%Y-%m', tickangle=0, nticks=6, ticklabelstep=2,
         unifiedhovertitle=dict(text='%{x|%Y-%m-%d}'))
     return fig
 
@@ -168,17 +168,19 @@ def build_ic_chart(frame: pd.DataFrame, *, value: str = 'ic', window: int = 20,
     daily = pd.to_numeric(frame[value], errors='coerce')
     rolling = daily.rolling(window, min_periods=window).mean()
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=frame.trade_date, y=daily, name='每日 Rank IC · 点击查看',
+    fig.add_trace(go.Scatter(x=frame.trade_date, y=daily, name='每日 Rank IC',
         mode='markers', marker=dict(color=PALETTE[4], size=4),
         visible='legendonly' if rolling.notna().any() else True, connectgaps=False,
         hovertemplate='%{x|%Y-%m-%d}<br>每日 Rank IC %{y:.3f}<extra></extra>'))
     fig.add_trace(go.Scatter(x=frame.trade_date, y=rolling, name=f'{window}日均值',
         mode='lines', line=dict(color=PALETTE[0], width=2.4), connectgaps=False,
         hovertemplate=f'{window}日均值 '+'%{y:.3f}<extra></extra>'))
-    style_chart(fig, title=f'Rank IC · {window}日趋势', height=330, revision=revision)
+    style_chart(fig, title=f'Rank IC · {window}日趋势', height=350, revision=revision)
+    fig.update_layout(margin_t=116, title=dict(y=.98, yanchor='top'),
+                      legend=dict(y=1.02))
     fig.add_hline(y=0, line_color=PALETTE[4], line_width=1)
     fig.update_yaxes(title_text='Rank IC', range=[-1.05, 1.05], tickformat='.1f')
-    fig.update_xaxes(tickformat='%Y-%m', tickangle=0, nticks=6,
+    fig.update_xaxes(tickformat='%Y-%m', tickangle=0, nticks=6, ticklabelstep=2,
         unifiedhovertitle=dict(text='%{x|%Y-%m-%d}'))
     return fig
 
