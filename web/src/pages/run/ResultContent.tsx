@@ -73,7 +73,7 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
   const data = (dark ? darkColors(figure.data) : structuredClone(figure.data)) as Data[]
   if (compact) {
     for (const trace of data) {
-      if (trace.name === '同标的买入持有') trace.name = '买入持有基准'
+      if (trace.name === '同标的买入持有') trace.name = '持有基准'
     }
   }
   if (dark) {
