@@ -10,8 +10,8 @@ jobs:
       matrix:
         python: ['3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -19,7 +19,7 @@ jobs:
             requirements.txt
             requirements-portfolio.txt
             requirements-web.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
@@ -34,3 +34,5 @@ jobs:
       - name: Check with offline fixtures
         shell: pwsh
         run: ./scripts/run_checks.ps1 -Fixture
+      - name: Full Python regression suite
+        run: python -m pytest tests -ra
