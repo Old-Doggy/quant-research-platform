@@ -145,6 +145,10 @@ def _waterfall(pnl, complete, ledger, account, total_return, *, horizontal=False
     pct_delta = math.fsum(parts) - total_return * 100 if parts and total_return is not None else None
     if delta is not None and abs(delta) <= TOLERANCE and pct_delta is not None and abs(pct_delta) <= TOLERANCE:
         # Show the starting value in the caption when the zero-height bar would make 13 ticks.
+        start_step = [] if grouped else [0]
+        cumulative = [math.fsum(parts[:index + 1]) for index in range(len(parts))]
+        readout = [*zip([*start_step, *parts], [*start_step, *cumulative]),
+                   (cumulative[-1], cumulative[-1])]
         chart = go.Figure(go.Waterfall(
             base=0,
             x=[*([] if grouped else ['起始']), *labels, '费用', '现金收益', '期末'],
@@ -153,7 +157,10 @@ def _waterfall(pnl, complete, ledger, account, total_return, *, horizontal=False
             increasing={'marker': {'color': DIRECTION_COLORS['up']}},
             decreasing={'marker': {'color': DIRECTION_COLORS['down']}},
             totals={'marker': {'color': PALETTE[4]}},
-            hovertemplate='%{x}<br>%{y:+.2f} 个百分点<extra></extra>',
+            connector={'line': {'color': PALETTE[4], 'dash': 'dot', 'width': 1}},
+            customdata=readout,
+            hovertemplate='%{x}<br>本段 %{customdata[0]:+.2f} 个百分点<br>'
+                          '累计 %{customdata[1]:+.2f} 个百分点<extra></extra>',
         ))
         status, title = 'ok', '收益归因瀑布'
         scope = '百分点 · 各段除以初始资金'
@@ -205,15 +212,14 @@ def _waterfall(pnl, complete, ledger, account, total_return, *, horizontal=False
         chart.layout.annotations[-1].text = f'<b>{labels[-1]}</b>'
     elif chart is not None:
         style_chart(chart, height=280, revision='portfolio-attribution')
-        chart.update_layout(hovermode='closest')
-        chart.update_xaxes(tickangle=-30, tickfont={'size': 9}, tickmode='linear', dtick=1)
-        if grouped:
-            chart.update_xaxes(tickmode='array', tickvals=list(chart.data[0].x))
-            chart.update_layout(margin={'b': 70})
+        chart.update_layout(hovermode='closest', waterfallgap=.36, bargap=.36,
+                            margin={'l': 46, 'r': 16, 't': 26, 'b': 42})
+        chart.update_xaxes(tickangle=-30, tickfont={'size': 9}, tickmode='array',
+                           tickvals=list(chart.data[0].x))
         if status == 'ok':
-            chart.update_yaxes(side='right', title_text='收益贡献（%）', ticksuffix='%', tickformat='.2f')
+            chart.update_yaxes(side='left', ticksuffix='%', tickformat='.1~f', title_text='累计收益（%）')
         else:
-            chart.update_yaxes(side='right', tickformat=',.0f', title_text='毛损益（元）')
+            chart.update_yaxes(side='left', tickformat=',.0f', title_text='毛损益（元）')
     return (
         _evidence('waterfall', title, scope, conclusion, chart,
                   status=status, delta=delta),
