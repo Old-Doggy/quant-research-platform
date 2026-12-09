@@ -89,16 +89,19 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
   return data
 }
 
+const attributionMinWidth = 760
+
 const attributionNumber = new Intl.NumberFormat('zh-CN', {
   signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2,
 })
 
 function AttributionDetails({figure}: {figure: Figure}) {
+  const [open, setOpen] = useState(false)
   const {type, x, customdata} = fields(figure.data[0])
   if (type !== 'waterfall' || !Array.isArray(x) || !Array.isArray(customdata)) return null
-  return <details className={styles.contributionDetails}>
+  return <details className={styles.contributionDetails} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>查看各段贡献和累计收益</summary>
-    <table aria-label="收益归因明细">
+    {open && <table aria-label="收益归因明细">
       <thead><tr><th scope="col">归因项</th><th scope="col">本段（百分点）</th><th scope="col">累计（%）</th></tr></thead>
       <tbody>{x.map((label, index) => {
         const [change, cumulative] = customdata[index]
@@ -111,7 +114,7 @@ function AttributionDetails({figure}: {figure: Figure}) {
           <td>{attributionNumber.format(cumulative)}%</td>
         </tr>
       })}</tbody>
-    </table>
+    </table>}
   </details>
 }
 
@@ -401,7 +404,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       ...(isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}),
       ...(narrow && !stackedExposure ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
     }
-    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 640 : 520) : width
+    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? attributionMinWidth : 520) : width
     return {
       ...themed, ...compactDates,
       ...(stackedExposure && !compact ? {legend: {...legend, entrywidthmode: 'pixels', entrywidth: 0}} : {}),
@@ -436,12 +439,12 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     onUpdate={icDistribution ? (updated, element) => colorIcBins(updated, element, dark) : undefined} data={data}
     layout={layout} config={chartConfig}
     useResizeHandler={!fitContainer && !scrollRegion} style={{width: '100%', height: chartHeight,
-      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 640} : {})}} />
+      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: attributionMinWidth} : {})}} />
     : <div style={{height: chartHeight}}><Skeleton shape="chart" label="正在加载图表" /></div>
 
   if (scrollRegion) {
     return <div className={styles.monthlyChart}>
-      {(attribution ? width != null && width < 640 : true) &&
+      {(attribution ? width != null && width < attributionMinWidth : true) &&
         <p className={attribution ? undefined : styles.scrollHint}>{scrollRegion.hint}</p>}
       <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scrollRegion.label}>
         {plot}
