@@ -351,6 +351,31 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     : compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
   const compact = width != null && width < 480
   const contribution = figure.layout.uirevision === 'portfolio-contribution'
+  useEffect(() => {
+    if (!graph || !attribution || !pathname.startsWith('/reports/')) return
+    const print = () => {
+      const measured = container.current?.clientWidth
+      if (!measured || !Array.isArray(categories)) return
+      const labels = categories.map(label => String(label).replace(/\.(SH|SZ|BJ)$/, '<br>.$1')
+        .replace(/^其他 (.+)$/, '其他<br>$1').replace('现金收益', '现金<br>收益'))
+      void relayout(graph, {width: measured, 'xaxis.ticktext': labels})
+    }
+    const restore = () => {
+      if (Array.isArray(categories)) {
+        const measured = container.current?.clientWidth ?? 0
+        const labels = categories.map(label => measured >= 800 ? String(label)
+          : String(label).replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益'))
+        void relayout(graph, {width: scrollRegion ? Math.max(measured, attributionMinWidth) : measured,
+          'xaxis.ticktext': labels})
+      }
+    }
+    window.addEventListener('beforeprint', print)
+    window.addEventListener('afterprint', restore)
+    return () => {
+      window.removeEventListener('beforeprint', print)
+      window.removeEventListener('afterprint', restore)
+    }
+  }, [graph, attribution, categories, pathname, scrollRegion])
   const contributionGroups = useMemo(() => {
     const {x} = fields(figure.data[0])
     if (!contribution || !Array.isArray(x)) return [[], [], []]
@@ -400,6 +425,8 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       return width != null && width >= 800 ? name
         : name.replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益')
     }) : undefined
+    const zeroWeight = contribution && weightGroup === 2 && Array.isArray(categories)
+    const maxWeight = zeroWeight ? Math.max(0, ...(categories as number[])) : 0
     const legendStyle = {
       ...(isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}),
       ...(narrow && !stackedExposure ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
@@ -407,6 +434,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? attributionMinWidth : 520) : width
     return {
       ...themed, ...compactDates,
+      ...(contribution ? {showlegend: false} : {}),
       ...(stackedExposure && !compact ? {legend: {...legend, entrywidthmode: 'pixels', entrywidth: 0}} : {}),
       ...(compact
         ? {
@@ -419,11 +447,13 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
         ...xaxis, ...fields(compactDates.xaxis),
         ...(compact && isNav ? {nticks: 3, ...(positions ? {tickmode: 'array', tickvals: positions} : {})} : {}),
         ...(categoryLabels ? {tickangle: 0, ticktext: categoryLabels} : {}),
+        ...(zeroWeight ? {range: [-maxWeight * .08, maxWeight * 1.08], tickmode: 'array', tickvals: [0],
+          uirevision: 'zero-ending-weight'} : {}),
         tickfont: {...fields(xaxis.tickfont), size: compact && (isNav || compactDates.xaxis) ? 11 : Math.max(11, Number(fields(xaxis.tickfont).size ?? 13))},
       },
       autosize: displayWidth == null, width: displayWidth, height: chartHeight,
     } as Partial<Layout>
-  }, [figure, width, chartHeight, dark, scrollRegion, compact, stackedExposure, wideExposure, attribution])
+  }, [figure, width, chartHeight, dark, scrollRegion, compact, stackedExposure, wideExposure, attribution, contribution, weightGroup, categories])
   const selectContribution = (event: Readonly<PlotMouseEvent>) => {
     const point = event.points.find(item => item.curveNumber === 0)
     const {x, y} = fields(figure.data[0])
@@ -445,7 +475,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   if (scrollRegion) {
     return <div className={styles.monthlyChart}>
       {(attribution ? width != null && width < attributionMinWidth : true) &&
-        <p className={attribution ? undefined : styles.scrollHint}>{scrollRegion.hint}</p>}
+        <p className={attribution ? styles.attributionHint : styles.scrollHint}>{scrollRegion.hint}</p>}
       <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scrollRegion.label}>
         {plot}
       </div>

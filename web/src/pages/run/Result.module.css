@@ -179,7 +179,7 @@
   .monthlyOriginal[hidden] { display: block; }
   .monthlyScroll { overflow: visible; }
   .monthlyScroll > div { min-width: 0 !important; }
-  .monthlyChart .scrollHint { display: none; }
+  .monthlyChart .scrollHint, .attributionHint { display: none; }
 }
 
 @container (width < 520px) {
