@@ -35,11 +35,11 @@ def showcase_charts(project_id, evidence, artifacts):
         tick_labels = ['基线成本', '2 倍成本']
     if annual:
         tick_labels = [f'{row["year"]}*<br>未满年' if row['incomplete'] else row['year'] for row in rows]
+    colors = [DIRECTION_COLORS['down' if v < 0 else 'up'] for v in values] if annual else list(PALETTE[:len(values)])
     plot = go.Figure(go.Bar(
-        x=labels, y=values, marker_color=[DIRECTION_COLORS['down' if v < 0 else 'up'] for v in values]
-        if project_id == 'model3' else PALETTE[0],
+        x=labels, y=values, marker_color=colors,
         marker_pattern_shape=['/' if row['incomplete'] else '' for row in rows] if annual else None,
-        width=.52 if annual else .32,
+        width=.52 if annual else .40,
         cliponaxis=False, showlegend=False,
         hovertemplate='%{x}<br>%{y:+.2%}<extra></extra>',
     ))
@@ -53,7 +53,7 @@ def showcase_charts(project_id, evidence, artifacts):
                      tickangle=0, tickfont={'size': 11}, ticklabelstandoff=5, automargin=True)
     lo, hi = min(0, *values), max(0, *values)
     span = hi - lo or .01
-    plot.update_yaxes(tickformat='.0%', range=[lo - .20 * span if lo < 0 else 0, hi + .20 * span],
+    plot.update_yaxes(title_text='年化收益（%）' if not annual else '年度收益（%）', tickformat='.0%', range=[lo - .20 * span if lo < 0 else 0, hi + .20 * span],
                       zerolinecolor=COLOR_TOKENS['divider'])
     return [{'id': 'annual-returns' if project_id == 'model3' else 'cost-scenarios',
              'title': title, 'note': note, 'figure': style(plot)}]
