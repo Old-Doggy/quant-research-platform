@@ -33,24 +33,34 @@ summary{cursor:pointer}dd{margin:0 0 4px}
 header,section{margin-bottom:8px}.evidence{display:block}.evidence>.figure{margin-bottom:8px}
 .figure .plot{min-width:0!important}}
 .plot-scroll{overflow-x:auto}
+.figure-details{font-variant-numeric:tabular-nums}
+@media print{.plot-scroll{overflow:visible}}
 """
-RENDER = """
+RENDER = r"""
 for (const node of document.querySelectorAll('script[data-figure]')) {
   const spec = JSON.parse(node.textContent);
   const target = document.getElementById(node.dataset.figure);
   const attribution = spec.layout.uirevision === 'portfolio-attribution';
   const monthly = spec.data.some(trace => trace.type === 'heatmap');
-  if (monthly || attribution) {
-    target.parentElement.classList.add('plot-scroll');
-    target.parentElement.tabIndex = 0;
-    target.style.minWidth = attribution ? '580px' : '520px';
+  if (monthly || (attribution && spec.data[0].x.length > 8)) {
+    const scroller = document.createElement('div');
+    scroller.className = 'plot-scroll';
+    scroller.tabIndex = 0;
+    scroller.setAttribute('role', 'region');
+    scroller.setAttribute('aria-label', attribution ? '收益归因图' : '月度矩阵');
+    target.before(scroller);
+    scroller.append(target);
+    target.style.minWidth = attribution ? '640px' : '520px';
   }
   target.style.height = Math.max(target.clientHeight, spec.layout.height || 0) + 'px';
   const layout = {...spec.layout, autosize: true, height: target.clientHeight};
   delete layout.width;
   if (attribution) {
-    layout.xaxis = {...layout.xaxis, tickangle: -90, tickfont: {...layout.xaxis.tickfont, size: 11}};
-    layout.margin = {...layout.margin, b: 96};
+    const labels = layout.xaxis.tickvals.map(name =>
+      name.replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益')
+    );
+    layout.xaxis = {...layout.xaxis, tickangle: 0, ticktext: labels,
+                    tickfont: {...layout.xaxis.tickfont, size: 11}};
   }
   Plotly.newPlot(target, spec.data, layout, FIGURE_CONFIG).then(plot => {
     if (layout.uirevision !== 'factor-ic-distribution-qq') return;
@@ -125,6 +135,23 @@ def _figure(figure, index):
     return f'<div class="{css}" id="{name}"></div><script type="application/json" data-figure="{name}">{payload}</script>'
 
 
+def _attribution_details(figure):
+    if figure['layout'].get('uirevision') != 'portfolio-attribution' or not figure['data']:
+        return ''
+    trace = figure['data'][0]
+    if trace['type'] != 'waterfall' or not trace.get('customdata'):
+        return ''
+    rows = list(zip(trace['x'], trace['customdata'], strict=True))
+    steps = ''.join(
+        f'<li>{_text(name)} · 本段 {change:+.2f} 个百分点 · 累计 {total:+.2f}%</li>'
+        for name, (change, total) in rows[:-1]
+    )
+    name, (_, total) = rows[-1]
+    return ('<details class="figure-details"><summary>查看各段贡献和累计收益</summary>'
+            f'<ul aria-label="收益归因明细">{steps}<li><strong>{_text(name)} {total:+.2f}%'
+            '</strong></li></ul></details>')
+
+
 def _contribution_details(figure):
     if figure['layout'].get('uirevision') != 'portfolio-contribution' or not figure['data']:
         return ''
@@ -185,7 +212,7 @@ def render_report(view, source):
     badges = ''.join(f'<span class="badge">{_text(item["text"])}</span>' for item in view['badges'])
     figures = ''.join(f'<article class="figure"><h3>{_text(item["title"])}</h3>'
                       f'<p>{_text(item["conclusion"])}</p>{_figure(item["figure"], index)}'
-                      f'{_contribution_details(item["figure"])}</article>'
+                      f'{_attribution_details(item["figure"])}{_contribution_details(item["figure"])}</article>'
                       for index, item in enumerate((item for item in view['evidence']
                                                     if item.get('report', True)), start=1))
     tables = ''.join(_table(name, table) for name, table in view['tables'].items())
