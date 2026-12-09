@@ -303,11 +303,20 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
                     hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>',
                 ) for i, (label, values) in enumerate(display)])
             else:
-                chart = go.Figure([go.Scatter(x=dates, y=values, name=label, stackgroup='allocation',
-                                              line={'color': PALETTE[i % len(PALETTE)], 'width': 2},
-                                              fillcolor=PALETTE[i % len(PALETTE)],
-                                              hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>')
-                                   for i, (label, values) in enumerate(weights.items())])
+                traces = []
+                for index, (label, values) in enumerate(weights.items()):
+                    neutral = label in ('现金', '其他')
+                    color = PALETTE[4] if neutral else PALETTE[(index - 1) % len(PALETTE)]
+                    alpha = '.42' if label == '现金' else '.54'
+                    rgb = ','.join(str(int(color[offset:offset + 2], 16)) for offset in (1, 3, 5))
+                    dash = 'solid' if index <= len(PALETTE) else 'dot'
+                    traces.append(go.Scatter(
+                        x=dates, y=values, name=label, stackgroup='allocation',
+                        line={'color': color, 'width': 1.4, 'dash': dash},
+                        fillcolor=f'rgba({rgb},{alpha})',
+                        hovertemplate='%{y:.1%}<extra>%{fullData.name}</extra>',
+                    ))
+                chart = go.Figure(traces)
             style_chart(chart, height=300, revision='portfolio-exposure')
             if max_series == 6 and len(display) > 2:
                 selectors = [{'label': '现金与非现金', 'method': 'update',
@@ -322,8 +331,9 @@ def _exposure(ledger, positions, symbols, *, max_series=10):
                                   'y': 1, 'yanchor': 'bottom', 'pad': {'b': 32}, 'font': {'size': 11}}],
                 )
             if max_series != 6:
-                # Stacked archive reports have up to ten entries. Keep the legend above the data.
-                chart.update_layout(height=360, margin={'t': 128})
+                # Reserve five rows at narrow report widths. The web card can reduce this on wider screens.
+                chart.update_layout(height=344, margin={'t': 116}, legend={'traceorder': 'normal'})
+                chart.update_yaxes(title_text='占净值比例（%）')
             chart.update_xaxes(tickformat='%Y-%m', **TIME_TICKS)
             chart.update_yaxes(range=[0, 1], tickformat='.0%', side='right')
     conclusion = '缺少可核对的持仓与现金快照。'
