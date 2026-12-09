@@ -293,7 +293,11 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   onClick?: (event: Readonly<PlotMouseEvent>) => void
   highlight?: Partial<Shape> | null
 }) {
-  const scrollRegion = figure.layout.uirevision === 'portfolio-attribution-horizontal' ? undefined : scroll
+  const attribution = figure.layout.uirevision === 'portfolio-attribution'
+  const categories = fields(figure.data[0]).x
+  const shortAttribution = attribution && Array.isArray(categories) && categories.length <= 8
+  const scrollRegion = figure.layout.uirevision === 'portfolio-attribution-horizontal' || shortAttribution
+    ? undefined : scroll
   const container = useRef<HTMLDivElement>(null)
   const mountPoint = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
@@ -337,7 +341,11 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   }, [])
   const figureHeight = typeof figure.layout.height === 'number' ? figure.layout.height : 0
   const compactCard = ['monthly-matrix', 'strategy-cost'].includes(String(figure.layout.uirevision))
-  const chartHeight = compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
+  const stackedExposure = figure.layout.uirevision === 'portfolio-exposure' &&
+    figure.data.some(trace => fields(trace).stackgroup)
+  const wideExposure = stackedExposure && width != null && width >= 720
+  const chartHeight = wideExposure ? Math.max(height, figureHeight - 56)
+    : compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
   const compact = width != null && width < 480
   const contribution = figure.layout.uirevision === 'portfolio-contribution'
   const contributionGroups = useMemo(() => {
@@ -384,25 +392,26 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     const positions = Array.isArray(dates) && dates.length >= 3
       ? [.16, .5, .84].map(fraction => dates[Math.round((dates.length - 1) * fraction)])
       : undefined
-    const attribution = themed.uirevision === 'portfolio-attribution'
-    const categoryLabels = attribution && Array.isArray(xaxis.tickvals)
-      ? xaxis.tickvals.map(label => String(label).replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益'))
-      : undefined
-    const stacked = themed.uirevision === 'portfolio-exposure' && figure.data.some(trace => fields(trace).stackgroup)
+    const categoryLabels = attribution && Array.isArray(xaxis.tickvals) ? xaxis.tickvals.map(label => {
+      const name = String(label)
+      return width != null && width >= 800 ? name
+        : name.replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益')
+    }) : undefined
     const legendStyle = {
       ...(isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}),
-      ...(narrow && !stacked ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
+      ...(narrow && !stackedExposure ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
     }
-    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 600 : 520) : width
+    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 640 : 520) : width
     return {
       ...themed, ...compactDates,
-      ...(stacked && !compact ? {legend: {...legend, entrywidthmode: 'pixels', entrywidth: 0}} : {}),
+      ...(stackedExposure && !compact ? {legend: {...legend, entrywidthmode: 'pixels', entrywidth: 0}} : {}),
       ...(compact
         ? {
             legend: {...legend, entrywidthmode: 'fraction', entrywidth: 0.5, ...legendStyle,
               font: {...fields(legend.font), size: 11}},
           }
         : {}),
+      ...(wideExposure ? {margin: {...fields(themed.margin), t: 60}} : {}),
       xaxis: {
         ...xaxis, ...fields(compactDates.xaxis),
         ...(compact && isNav ? {nticks: 3, ...(positions ? {tickmode: 'array', tickvals: positions} : {})} : {}),
@@ -411,7 +420,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       },
       autosize: displayWidth == null, width: displayWidth, height: chartHeight,
     } as Partial<Layout>
-  }, [figure, width, chartHeight, dark, scrollRegion, compact])
+  }, [figure, width, chartHeight, dark, scrollRegion, compact, stackedExposure, wideExposure, attribution])
   const selectContribution = (event: Readonly<PlotMouseEvent>) => {
     const point = event.points.find(item => item.curveNumber === 0)
     const {x, y} = fields(figure.data[0])
@@ -427,12 +436,13 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     onUpdate={icDistribution ? (updated, element) => colorIcBins(updated, element, dark) : undefined} data={data}
     layout={layout} config={chartConfig}
     useResizeHandler={!fitContainer && !scrollRegion} style={{width: '100%', height: chartHeight,
-      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 600} : {})}} />
+      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 640} : {})}} />
     : <div style={{height: chartHeight}}><Skeleton shape="chart" label="正在加载图表" /></div>
 
   if (scrollRegion) {
     return <div className={styles.monthlyChart}>
-      <p className={styles.scrollHint}>{scrollRegion.hint}</p>
+      {(attribution ? width != null && width < 640 : true) &&
+        <p className={attribution ? undefined : styles.scrollHint}>{scrollRegion.hint}</p>}
       <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scrollRegion.label}>
         {plot}
       </div>

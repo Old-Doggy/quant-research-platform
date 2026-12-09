@@ -69,6 +69,7 @@
 .chartTitle { font-size: var(--fs-section); line-height: var(--lh-tight); }
 .chartNote { margin-block: var(--sp-1) var(--sp-3); color: var(--muted); }
 .evidence { align-items: start; }
+.evidenceCard[data-wide='true'] { grid-column: 1 / -1; }
 .evidenceCard { display: flex; flex-direction: column; border-radius: 15px; }
 .evidenceHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
 .evidenceHeader h3 { font-size: var(--fs-section); }
