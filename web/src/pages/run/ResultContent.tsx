@@ -118,23 +118,24 @@ function AttributionDetails({figure}: {figure: Figure}) {
 const contributionWeight = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 2})
 const contributionAmount = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2})
 
-function ContributionDetails({figure, selected, onSelect}: {
+function ContributionDetails({figure, selected, visible, onSelect}: {
   figure: Figure
   selected: number[]
+  visible: number[]
   onSelect: (indices: number[]) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const {x, y, text} = fields(figure.data[0])
   if (!Array.isArray(x) || !Array.isArray(y) || !Array.isArray(text)) return null
   const open = expanded || selected.length > 0
-  const indices = selected.length > 1 ? selected : text.map((_, index) => index)
+  const indices = selected.length > 1 ? selected : [...visible].sort((a, b) => y[b] - y[a])
   return <details className={styles.contributionDetails} open={open} onToggle={event => {
     setExpanded(event.currentTarget.open)
     if (!event.currentTarget.open) onSelect([])
   }}>
-    <summary>查看 {text.length} 只标的的期末权重与毛损益</summary>
+    <summary>查看 {visible.length} 只标的的期末权重与毛损益</summary>
     {open && selected.length > 1 && <p>选中位置有 {selected.length} 只标的。 <button type="button"
-      onClick={() => {setExpanded(true); onSelect([])}}>查看全部</button></p>}
+      onClick={() => {setExpanded(true); onSelect([])}}>返回当前分组</button></p>}
     {open && <table aria-label="标的贡献明细">
       <thead><tr><th scope="col">标的</th><th scope="col">期末权重</th><th scope="col">毛损益（元）</th></tr></thead>
       <tbody>{indices.map(index => <tr key={text[index]} data-highlighted={selected.includes(index)}>
@@ -148,6 +149,8 @@ function ContributionDetails({figure, selected, onSelect}: {
     </table>}
   </details>
 }
+
+const weightGroups = ['全部', '期末权重非零', '期末权重为零'] as const
 
 const distributionViews: Record<string, readonly [string, string, string]> = {
   'factor-ic-distribution-qq': ['完整视图', 'IC 直方图', '仅 QQ'],
@@ -297,6 +300,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   const [width, setWidth] = useState<number>()
   const [graph, setGraph] = useState<HTMLElement>()
   const [contributionSelection, setContributionSelection] = useState<number[]>([])
+  const [weightGroup, setWeightGroup] = useState(0)
   const theme = useTheme()
   const {pathname} = useLocation()
   const dark = theme === 'dark' && !pathname.startsWith('/reports/')
@@ -336,8 +340,19 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   const chartHeight = compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
   const compact = width != null && width < 480
   const contribution = figure.layout.uirevision === 'portfolio-contribution'
+  const contributionGroups = useMemo(() => {
+    const {x} = fields(figure.data[0])
+    if (!contribution || !Array.isArray(x)) return [[], [], []]
+    const all = x.map((_, index) => index)
+    return [all, all.filter(index => x[index] !== 0), all.filter(index => x[index] === 0)]
+  }, [contribution, figure])
+  const visibleContribution = contributionGroups[weightGroup]
   const data = useMemo(() => {
     const traces = chartData(figure, dark, compact)
+    if (contribution && weightGroup && traces[0]?.type === 'scatter' && Array.isArray(traces[0].x)) {
+      const visible = new Set(visibleContribution)
+      traces[0].x = traces[0].x.map((x, index) => visible.has(index) && typeof x === 'number' ? x : null)
+    }
     if (contribution && contributionSelection.length && traces[0]?.type === 'scatter') {
       const trace = traces[0]
       const index = contributionSelection[0]
@@ -349,7 +364,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       }
     }
     return traces
-  }, [figure, dark, compact, contribution, contributionSelection])
+  }, [figure, dark, compact, contribution, contributionSelection, weightGroup, visibleContribution])
   const layout = useMemo(() => {
     const source = structuredClone(figure.layout)
     const themed = dark ? darkLayout(source) : source
@@ -401,7 +416,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     const point = event.points.find(item => item.curveNumber === 0)
     const {x, y} = fields(figure.data[0])
     if (point && Array.isArray(x) && Array.isArray(y)) {
-      setContributionSelection(x.flatMap((value, index) => value === point.x && y[index] === point.y ? [index] : []))
+      setContributionSelection(visibleContribution.filter(index => x[index] === point.x && y[index] === point.y))
     }
   }
   const plot = mounted ? <Plot className={styles.plot} onClick={contribution ? selectContribution : onClick}
@@ -428,9 +443,19 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   return <div className={styles.chart} ref={node => {
     container.current = node
     mountPoint.current = node
-  }}>{plot}{figure.layout.uirevision === 'portfolio-attribution' && !pathname.startsWith('/reports/') &&
+  }}>
+    {contribution && contributionGroups[1].length > 0 && contributionGroups[2].length > 0 &&
+      !pathname.startsWith('/reports/') && <div className={styles.contributionControls}>
+      <div className={styles.chartSwitch} role="group" aria-label="按期末权重筛选标的">
+        {weightGroups.map((label, index) => <button key={label} type="button" aria-pressed={weightGroup === index}
+          onClick={() => {setWeightGroup(index); setContributionSelection([])}}>
+          {label} <span>{contributionGroups[index].length}</span>
+        </button>)}
+      </div>
+    </div>}
+    {plot}{figure.layout.uirevision === 'portfolio-attribution' && !pathname.startsWith('/reports/') &&
     <AttributionDetails figure={figure} />}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
-    onSelect={setContributionSelection} />}</div>
+    visible={visibleContribution} onSelect={setContributionSelection} />}</div>
 }
 const detailStatus: Record<string, string> = { ...runStatus, ...orderStatus, ...quality }
 

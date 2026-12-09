@@ -88,6 +88,16 @@
   text-underline-offset: 3px;
 }
 
+.contributionControls {
+  display: flex;
+  padding-block: 6px 2px;
+}
+
+.contributionControls button span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .contributionDetails {
   margin-top: 8px;
   border: 1px solid var(--border);
