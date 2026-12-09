@@ -89,6 +89,7 @@
 }
 
 .contributionDetails {
+  margin-top: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   font-variant-numeric: tabular-nums;
@@ -128,6 +129,11 @@
 
 .contributionDetails tbody th {
   color: var(--text);
+}
+
+.contributionDetails [data-total] {
+  background: var(--surface-2);
+  font-weight: 650;
 }
 .contributionDetails button {
   color: var(--primary);

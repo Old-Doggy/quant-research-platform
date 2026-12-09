@@ -89,6 +89,32 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
   return data
 }
 
+const attributionNumber = new Intl.NumberFormat('zh-CN', {
+  signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2,
+})
+
+function AttributionDetails({figure}: {figure: Figure}) {
+  const {type, x, customdata} = fields(figure.data[0])
+  if (type !== 'waterfall' || !Array.isArray(x) || !Array.isArray(customdata)) return null
+  return <details className={styles.contributionDetails}>
+    <summary>查看各段贡献和累计收益</summary>
+    <table aria-label="收益归因明细">
+      <thead><tr><th scope="col">归因项</th><th scope="col">本段（百分点）</th><th scope="col">累计（%）</th></tr></thead>
+      <tbody>{x.map((label, index) => {
+        const [change, cumulative] = customdata[index]
+        const total = index === x.length - 1
+        return <tr key={index} data-total={total || undefined}>
+          <th scope="row">{label}</th>
+          <td data-direction={!total && change !== 0 ? change > 0 ? 'up' : 'down' : undefined}>
+            {total ? '—' : attributionNumber.format(change)}
+          </td>
+          <td>{attributionNumber.format(cumulative)}%</td>
+        </tr>
+      })}</tbody>
+    </table>
+  </details>
+}
+
 const contributionWeight = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 2})
 const contributionAmount = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2})
 
@@ -344,12 +370,15 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       ? [.16, .5, .84].map(fraction => dates[Math.round((dates.length - 1) * fraction)])
       : undefined
     const attribution = themed.uirevision === 'portfolio-attribution'
+    const categoryLabels = attribution && Array.isArray(xaxis.tickvals)
+      ? xaxis.tickvals.map(label => String(label).replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益'))
+      : undefined
     const stacked = themed.uirevision === 'portfolio-exposure' && figure.data.some(trace => fields(trace).stackgroup)
     const legendStyle = {
       ...(isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}),
       ...(narrow && !stacked ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
     }
-    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 580 : 520) : width
+    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? 600 : 520) : width
     return {
       ...themed, ...compactDates,
       ...(stacked && !compact ? {legend: {...legend, entrywidthmode: 'pixels', entrywidth: 0}} : {}),
@@ -362,10 +391,9 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       xaxis: {
         ...xaxis, ...fields(compactDates.xaxis),
         ...(compact && isNav ? {nticks: 3, ...(positions ? {tickmode: 'array', tickvals: positions} : {})} : {}),
-        ...(attribution ? {tickangle: -90} : {}),
+        ...(categoryLabels ? {tickangle: 0, ticktext: categoryLabels} : {}),
         tickfont: {...fields(xaxis.tickfont), size: compact && (isNav || compactDates.xaxis) ? 11 : Math.max(11, Number(fields(xaxis.tickfont).size ?? 13))},
       },
-      ...(attribution ? {margin: {...fields(themed.margin), b: 100}} : {}),
       autosize: displayWidth == null, width: displayWidth, height: chartHeight,
     } as Partial<Layout>
   }, [figure, width, chartHeight, dark, scrollRegion, compact])
@@ -384,7 +412,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     onUpdate={icDistribution ? (updated, element) => colorIcBins(updated, element, dark) : undefined} data={data}
     layout={layout} config={chartConfig}
     useResizeHandler={!fitContainer && !scrollRegion} style={{width: '100%', height: chartHeight,
-      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 580} : {})}} />
+      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: 600} : {})}} />
     : <div style={{height: chartHeight}}><Skeleton shape="chart" label="正在加载图表" /></div>
 
   if (scrollRegion) {
@@ -393,13 +421,15 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scrollRegion.label}>
         {plot}
       </div>
+      {figure.layout.uirevision === 'portfolio-attribution' && <AttributionDetails figure={figure} />}
     </div>
   }
 
   return <div className={styles.chart} ref={node => {
     container.current = node
     mountPoint.current = node
-  }}>{plot}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
+  }}>{plot}{figure.layout.uirevision === 'portfolio-attribution' && !pathname.startsWith('/reports/') &&
+    <AttributionDetails figure={figure} />}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
     onSelect={setContributionSelection} />}</div>
 }
 const detailStatus: Record<string, string> = { ...runStatus, ...orderStatus, ...quality }
