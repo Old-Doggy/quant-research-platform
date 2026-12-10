@@ -8,7 +8,8 @@ import { Panel } from '../../components/ui/Panel'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { formatDate, formatMetric } from '../../design/format'
 import { stage, runStatus } from '../../design/labels'
-import { displayDate, NodeDrawer, runUrl, stageLabels, statusLabels, threadUrl } from '../threads/ThreadComponents'
+import { NodeDrawer } from '../threads/ThreadComponents'
+import { displayDate, runUrl, stageLabels, statusLabels, threadUrl } from '../threads/threadDisplay'
 import styles from './Overview.module.css'
 
 const quickLinks = [

@@ -7,8 +7,6 @@ import styles from './Threads.module.css'
 
 import { displayDate, headlineValue, runUrl, stageLabels, statusLabels } from './threadDisplay'
 
-export { displayDate, headlineValue, runUrl, stageLabels, statusLabels, threadUrl } from './threadDisplay'
-
 const icons: Record<string, string> = { ready: '✓', missing: '○', stale: '!', failed: '×', running: '◌' }
 
 export function DatasetDetails({ dataset }: { dataset: ThreadSummary['dataset'] }) {
