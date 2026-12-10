@@ -37,32 +37,44 @@ header,section{margin-bottom:8px}.evidence{display:block}.evidence>.figure{margi
 @media print{.plot-scroll{overflow:visible}}
 """
 RENDER = r"""
+function attributionAxis(axis, width) {
+  // Match the workbench: stagger full ticker labels according to the available width.
+  const lanes = Math.min(4, Math.max(1, Math.ceil(axis.tickvals.length * 62 / Math.max(1, width - 62))));
+  return {...axis, tickangle: 0, ticks: 'outside', ticklen: 3,
+          ticktext: axis.tickvals.map((name, index) => '<br>'.repeat(index % lanes) + name),
+          tickfont: {...axis.tickfont, size: 11}};
+}
 for (const node of document.querySelectorAll('script[data-figure]')) {
   const spec = JSON.parse(node.textContent);
   const target = document.getElementById(node.dataset.figure);
   const attribution = spec.layout.uirevision === 'portfolio-attribution';
   const monthly = spec.data.some(trace => trace.type === 'heatmap');
-  if (monthly || (attribution && spec.data[0].x.length > 8)) {
+  if (monthly) {
     const scroller = document.createElement('div');
     scroller.className = 'plot-scroll';
     scroller.tabIndex = 0;
     scroller.setAttribute('role', 'region');
-    scroller.setAttribute('aria-label', attribution ? '收益归因图' : '月度矩阵');
+    scroller.setAttribute('aria-label', '月度矩阵');
     target.before(scroller);
     scroller.append(target);
-    target.style.minWidth = attribution ? '640px' : '520px';
+    target.style.minWidth = '520px';
   }
   target.style.height = Math.max(target.clientHeight, spec.layout.height || 0) + 'px';
   const layout = {...spec.layout, autosize: true, height: target.clientHeight};
   delete layout.width;
-  if (attribution) {
-    const labels = layout.xaxis.tickvals.map(name =>
-      name.replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益')
-    );
-    layout.xaxis = {...layout.xaxis, tickangle: 0, ticktext: labels,
-                    tickfont: {...layout.xaxis.tickfont, size: 11}};
-  }
+  if (attribution) layout.xaxis = attributionAxis(layout.xaxis, target.clientWidth);
   Plotly.newPlot(target, spec.data, layout, FIGURE_CONFIG).then(plot => {
+    if (attribution && typeof ResizeObserver === 'function') {
+      let previous = target.clientWidth;
+      const observer = new ResizeObserver(() => {
+        const width = target.clientWidth;
+        if (width && width !== previous) {
+          previous = width;
+          Plotly.relayout(plot, {width, 'xaxis.ticktext': attributionAxis(layout.xaxis, width).ticktext});
+        }
+      });
+      observer.observe(target);
+    }
     if (layout.uirevision !== 'factor-ic-distribution-qq') return;
     const bins = plot.calcdata[0] || [];
     const base = '#526C93';
@@ -79,7 +91,13 @@ for (const node of document.querySelectorAll('script[data-figure]')) {
 function sizeReportPlots() {
   for (const plot of document.querySelectorAll('.js-plotly-plot')) {
     const width = plot.getBoundingClientRect().width;
-    if (width > 0) Plotly.relayout(plot, {width, autosize: false});
+    if (width <= 0) continue;
+    const layout = plot.layout;
+    const updates = {width, autosize: false};
+    if (layout.uirevision === 'portfolio-attribution') {
+      updates['xaxis.ticktext'] = attributionAxis(layout.xaxis, width).ticktext;
+    }
+    Plotly.relayout(plot, updates);
   }
 }
 window.addEventListener('beforeprint', sizeReportPlots);
