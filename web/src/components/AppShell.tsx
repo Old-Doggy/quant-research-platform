@@ -3,24 +3,18 @@ import type { ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Tooltip from '@radix-ui/react-tooltip'
-import { Menu, PanelLeftClose, PanelLeftOpen, LayoutDashboard, ChartCandlestick, FlaskConical, LineChart, PieChart, Database, Beaker, FolderOpen, Moon, Search, Sun, X } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen, Moon, Search, Sun, X } from 'lucide-react'
 import { loadRunResult } from '../app/runPrefetch'
 import { setTheme, useTheme } from '../design/theme'
 import { Button, IconButton } from './ui/Button'
 import { Skeleton } from './ui/States'
-import { CommandPalette, searchShortcut } from './CommandPalette'
+import { CommandPalette } from './CommandPalette'
+import { mainId, searchShortcut, workspaceLinks } from './navigation'
 import styles from './Shell.module.css'
 
-export const workspaceLinks = [
-  ['/overview', '总控台', LayoutDashboard], ['/watch', '看盘', ChartCandlestick],
-  ['/factors', '因子', FlaskConical], ['/strategy', '策略', LineChart], ['/portfolio', '组合', PieChart],
-  ['/data', '数据', Database], ['/experiments', '实验', Beaker], ['/showcase', '作品', FolderOpen],
-] as const
 const sidebarKey = 'quant.sidebar.collapsed'
 const mobile = window.matchMedia('(width < 768px)')
 const compact = window.matchMedia('(width < 1024px)')
-
-export function isMobile() { return mobile.matches }
 
 function subscribeViewport(callback: () => void) {
   mobile.addEventListener('change', callback)
@@ -35,7 +29,6 @@ function viewport() {
   return mobile.matches ? 'mobile' : compact.matches ? 'compact' : 'desktop'
 }
 
-export const mainId = 'workbench-main'
 type Context = { label: string; object?: string; dataset?: string; asOf?: string; actions?: ReactNode }
 
 export function AppShell({ context }: { context: Context }) {
@@ -148,7 +141,7 @@ export function AppShell({ context }: { context: Context }) {
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.drawer} onCloseAutoFocus={event => {
           event.preventDefault()
-          if (isMobile()) menu.current?.focus({ preventScroll: true })
+          if (mobile.matches) menu.current?.focus({ preventScroll: true })
         }}>
           <div className={styles.drawerHeader}>
             <Dialog.Title>工作区</Dialog.Title>

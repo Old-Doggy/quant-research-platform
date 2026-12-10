@@ -6,9 +6,9 @@ import { ArrowRight, X } from 'lucide-react'
 import { useLocalSymbols, useRecentRuns } from '../app/api'
 import { IconButton } from './ui/Button'
 import { SearchInput } from './ui/SearchInput'
+import { searchShortcut } from './navigation'
 import styles from './Shell.module.css'
 
-export const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 type Entry = readonly [path: string, label: string, ...icons: unknown[]]
 type Result = { path: string; label: string; detail: string }
 
