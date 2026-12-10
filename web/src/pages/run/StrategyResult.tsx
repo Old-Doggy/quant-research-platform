@@ -86,8 +86,9 @@ function moveDetailTab(event: KeyboardEvent<HTMLDivElement>) {
 export function StrategyResult({ view }: { view: View }) {
   const runId = view.run.run_id
   const [drawer, setDrawer] = useState<Row | 'provenance' | null>(null)
-  const returnFocusTo = useRef<HTMLElement | null>(null)
-  const returnFocusIndex = useRef<number | null>(null)
+  const [returnFocus, setReturnFocus] = useState<{
+    element: HTMLElement | null; index: number | null
+  }>({ element: null, index: null })
   const detailTabs = useRef<HTMLDivElement>(null)
   const [selection, setSelection] = useState<Selection>(null)
   const [jump, setJump] = useState<Marker | null>(null)
@@ -105,8 +106,10 @@ export function StrategyResult({ view }: { view: View }) {
 
   function openDrawer(content: Row | 'provenance', index?: number) {
     const active = document.activeElement
-    returnFocusTo.current = index === undefined && active instanceof HTMLElement ? active : null
-    returnFocusIndex.current = index ?? null
+    setReturnFocus({
+      element: index === undefined && active instanceof HTMLElement ? active : null,
+      index: index ?? null,
+    })
     setDrawer(content)
   }
 
@@ -161,7 +164,7 @@ export function StrategyResult({ view }: { view: View }) {
     </Panel>
     <ResultFooter runId={runId} />
     <Drawer title={drawer ? '详细信息' : null} description="运行溯源或记录详情" onClose={() => setDrawer(null)}
-      returnFocusTo={returnFocusTo.current} returnFocusIndex={returnFocusIndex.current} returnFocusScope={detailTabs}>
+      returnFocusTo={returnFocus.element} returnFocusIndex={returnFocus.index} returnFocusScope={detailTabs}>
       {drawer === 'provenance' ? <RunProvenance view={view} /> : drawer && <RecordDetails row={displayRecord(drawer)} />}
     </Drawer>
   </>
