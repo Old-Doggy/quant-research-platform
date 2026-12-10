@@ -91,7 +91,7 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
 
 function attributionTicks(categories: unknown[], width: number) {
   // Each row needs about 62px per full ticker, including space between labels.
-  const lanes = Math.min(4, Math.max(1, Math.ceil(categories.length * 62 / Math.max(1, width - 62))))
+  const lanes = Math.min(6, Math.max(1, Math.ceil(categories.length * 62 / Math.max(1, width - 80))))
   return categories.map((label, index) => '<br>'.repeat(index % lanes) + String(label))
 }
 
@@ -350,8 +350,9 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   const stackedExposure = figure.layout.uirevision === 'portfolio-exposure' &&
     figure.data.some(trace => fields(trace).stackgroup)
   const wideExposure = stackedExposure && width != null && width >= 720
-  const chartHeight = wideExposure ? Math.max(height, figureHeight - 56)
+  const baseHeight = wideExposure ? Math.max(height, figureHeight - 56)
     : compactCard && figureHeight ? figureHeight : Math.max(height, figureHeight)
+  const chartHeight = attribution && width != null && width < 250 ? baseHeight + 28 : baseHeight
   const compact = width != null && width < 480
   const contribution = figure.layout.uirevision === 'portfolio-contribution'
   useEffect(() => {
