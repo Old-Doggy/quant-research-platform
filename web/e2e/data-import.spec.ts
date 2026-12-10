@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 
 const output = resolve('../docs/visual/assets/step-m19')
 const test = base.extend<object, { importApi: string }>({
-  importApi: [async ({}, use) => {
+  importApi: [async ({}, provideOrigin) => {
     const root = mkdtempSync(join(tmpdir(), 'quant-m19-'))
     const child = spawn('python', ['-m', 'uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', '0'], {
       cwd: resolve('..'), env: {
@@ -29,7 +29,7 @@ const test = base.extend<object, { importApi: string }>({
         child.once('error', error => { clearTimeout(timeout); reject(error) })
         child.once('close', () => { clearTimeout(timeout); reject(new Error(logs)) })
       })
-      await use(origin)
+      await provideOrigin(origin)
     } finally {
       child.kill()
       await stopped
