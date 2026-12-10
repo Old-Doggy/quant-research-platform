@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { get } from '../../app/api'
@@ -9,7 +9,6 @@ import { Panel } from '../../components/ui/Panel'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { formatMetric } from '../../design/formatMetric'
-import { Chart } from '../run/ResultContent'
 import styles from './Showcase.module.css'
 
 type Summary = {
@@ -41,6 +40,7 @@ type Detail = Summary & {
   charts: { id: string; title: string; note: string; figure: Figure }[]
   artifacts: { label: string; available: boolean; filename: string; size: number; download_url: string }[]
 }
+const Chart = lazy(() => import('../run/ResultContent').then(module => ({default: module.Chart})))
 const projectUrl = (id: string) => `/showcase/${encodeURIComponent(id)}`
 
 const statusTone = (status: string) => status === 'validated' ? 'ok' :
@@ -105,7 +105,9 @@ function ProjectDetail({ project }: { project: Detail }) {
         <h3>证据图</h3>
         {project.charts.length ? project.charts.map(item => <div key={item.id} className={styles.chart}>
           <h4>{item.title}</h4><p className={styles.note}>{item.note}</p>
-          <Chart figure={item.figure} height={230} fitContainer />
+          <Suspense fallback={<div style={{minHeight: 250}}><Skeleton shape="chart" label="正在加载证据图" /></div>}>
+            <Chart figure={item.figure} height={230} fitContainer />
+          </Suspense>
         </div>) : <p className={styles.note}>公开摘要未提供图形。</p>}
       </section>
     </Panel>
