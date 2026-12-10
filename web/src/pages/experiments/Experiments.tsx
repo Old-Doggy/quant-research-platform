@@ -7,8 +7,9 @@ import { SearchInput } from '../../components/ui/SearchInput'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useComparison, useRuns } from '../../app/api'
-import { Chart, formatMetric } from '../run/ResultContent'
-import { displayDate, runUrl } from '../threads/ThreadComponents'
+import { Chart } from '../run/ResultContent'
+import { formatMetric } from '../../design/formatMetric'
+import { displayDate, runUrl } from '../threads/threadDisplay'
 import styles from './Experiments.module.css'
 
 const parameterLabels: Record<string, string> = {
