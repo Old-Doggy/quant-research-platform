@@ -105,7 +105,7 @@ function ProjectDetail({ project }: { project: Detail }) {
         <h3>证据图</h3>
         {project.charts.length ? project.charts.map(item => <div key={item.id} className={styles.chart}>
           <h4>{item.title}</h4><p className={styles.note}>{item.note}</p>
-          <Suspense fallback={<div style={{minHeight: 250}}><Skeleton shape="chart" label="正在加载证据图" /></div>}>
+          <Suspense fallback={<div style={{minHeight: 250}}><p className={styles.note}>正在加载证据图…</p></div>}>
             <Chart figure={item.figure} height={230} fitContainer />
           </Suspense>
         </div>) : <p className={styles.note}>公开摘要未提供图形。</p>}
