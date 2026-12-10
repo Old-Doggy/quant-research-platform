@@ -4,9 +4,8 @@ import type { ThreadNode } from '../../app/api'
 import { useThread } from '../../app/api'
 import { Panel } from '../../components/ui/Panel'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
-import {
-  DatasetDetails, displayDate, headlineValue, NodeDrawer, runUrl, stageLabels, statusLabels, Stepper,
-} from './ThreadComponents'
+import { DatasetDetails, NodeDrawer, Stepper } from './ThreadComponents'
+import { displayDate, headlineValue, runUrl, stageLabels, statusLabels } from './threadDisplay'
 import styles from './Threads.module.css'
 
 const symbolPreviewCount = 8
