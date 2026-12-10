@@ -58,6 +58,7 @@ export function Overview() {
   const threads = useThreads()
   const datasets = useDatasets()
   const runs = useRecentRuns(recentLimit)
+  const [today] = useState(() => dateLabel.format(new Date()))
   const [filter, setFilter] = useState<Filter>('all')
   const [expanded, setExpanded] = useState(false)
   const [selected, setSelected] = useState<{ node: ThreadNode; thread: ThreadSummary } | null>(null)
@@ -79,7 +80,7 @@ export function Overview() {
     <header className={styles.header}>
       <div>
         <h1 aria-label="总控台">研究总览</h1>
-        <p className={styles.note}>今日 {dateLabel.format(new Date())}{latestCutoff && ` · 归档数据截至 ${latestCutoff}`}</p>
+        <p className={styles.note}>今日 {today}{latestCutoff && ` · 归档数据截至 ${latestCutoff}`}</p>
       </div>
       <Link className={styles.watch} to="/watch"><ChartCandlestick size={16} aria-hidden="true" />查看看盘</Link>
     </header>

@@ -57,14 +57,14 @@ export function RunLibrary({ kind, runs, includeMetrics = false, title, descript
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [dataset, setDataset] = useState('')
-  const [period, setPeriod] = useState('')
+  const [range, setRange] = useState<{ period: string; since: number | null }>({ period: '', since: null })
   const [selection, setSelection] = useState<string[]>([])
   const ordered = [...(runs ?? [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
   const counts = new Map<string, number>()
   for (const run of ordered) counts.set(run.status, (counts.get(run.status) ?? 0) + 1)
   const datasets = [...new Set(ordered.map(datasetId).filter(id => id !== null))].sort()
   const query = search.trim().toLocaleLowerCase()
-  const since = period ? Date.now() - Number(period) * day : null
+  const { period, since } = range
   const filtered = ordered.filter(run =>
     (!query || run.title.toLocaleLowerCase().includes(query) || run.run_id.toLocaleLowerCase().includes(query)) &&
     (!status || run.status === status) &&
@@ -155,7 +155,10 @@ export function RunLibrary({ kind, runs, includeMetrics = false, title, descript
                     <option value="">全部数据集</option>
                     {datasets.map(id => <option key={id} value={id}>{id}</option>)}
                   </select>
-                  <select aria-label="时间范围" value={period} onChange={event => setPeriod(event.target.value)}>
+                  <select aria-label="时间范围" value={period} onChange={event => {
+                    const next = event.target.value
+                    setRange({ period: next, since: next ? Date.now() - Number(next) * day : null })
+                  }}>
                     <option value="">全部时间</option>
                     <option value="7">最近 7 天</option>
                     <option value="30">最近 30 天</option>
