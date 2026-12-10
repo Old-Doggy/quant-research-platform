@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { get } from '../../app/api'
 import { Drawer } from '../run/Drawer'
 import { Button } from '../../components/ui/Button'
+import { datasetPost } from './datasetPost'
 import styles from './Data.module.css'
 
 export type ImportPreview = {
@@ -17,17 +18,6 @@ const issues: Record<string, string> = {
   missing_session_cells: '缺失标的日', duplicate_key_rows: '重复主键行', missing_required_value_rows: '必需值缺失',
   invalid_activity_rows: '异常量额', invalid_ohlc_rows: 'OHLC 异常', non_monotonic_rows: '日期次序异常',
   non_positive_close_rows: '非正收盘价', invalid_price_rows: '无效价格', missing_columns: '缺少字段',
-}
-
-export async function datasetPost<T>(path: string, body: object): Promise<T> {
-  const upload = body instanceof FormData
-  const response = await fetch(`/api/datasets${path}`, {
-    method: 'POST', headers: upload ? undefined : { 'Content-Type': 'application/json' },
-    body: upload ? body : JSON.stringify(body),
-  })
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.error?.message ?? '数据请求失败。')
-  return result as T
 }
 
 export function ImportRows({ preview }: { preview: ImportPreview }) {
