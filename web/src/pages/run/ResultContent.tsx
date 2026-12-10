@@ -8,7 +8,7 @@ import {relayout, restyle} from 'plotly.js-dist-min'
 import type {Figure, Table} from '../../app/api'
 import {Skeleton} from '../../components/ui/States'
 import tableStyles from '../../components/ui/ui.module.css'
-import {orderStatus, quality, runStatus, side} from '../../design/labels'
+import {recordValue} from './recordDisplay'
 import {useTheme} from '../../design/theme'
 import {readColor} from '../../design/tokens'
 import styles from './Result.module.css'
@@ -31,6 +31,7 @@ function darkColors<T>(value: T): T {
   return value
 }
 
+export { displayRecord } from './recordDisplay'
 export { formatMetric } from '../../design/formatMetric'
 const chartConfig = {displaylogo: false, displayModeBar: false, scrollZoom: false, responsive: true}
 
@@ -487,20 +488,6 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     {plot}{attribution && <AttributionDetails figure={figure} />}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
     visible={visibleContribution} onSelect={setContributionSelection} />}</div>
 }
-const detailStatus: Record<string, string> = { ...runStatus, ...orderStatus, ...quality }
-
-function recordValue(key: string, value: unknown): unknown {
-  if (typeof value !== 'string') return value
-  if (key === 'side') return side[value.toUpperCase() as keyof typeof side] ??
-    (value.toLowerCase() === 'unknown' ? quality.unknown : value)
-  if (key === 'status' || key === 'quality') return detailStatus[value] ?? quality[value.toLowerCase() as keyof typeof quality] ?? value
-  return value
-}
-
-export function displayRecord(row: Record<string, unknown>) {
-  return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, recordValue(key, value)]))
-}
-
 export function DataTable({table, label, onSelect, formatCell, highlightedIndex}: {
   table: Table
   label?: string
