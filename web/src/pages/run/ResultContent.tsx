@@ -89,7 +89,11 @@ function chartData(figure: Figure, dark: boolean, compact: boolean) {
   return data
 }
 
-const attributionMinWidth = 760
+function attributionTicks(categories: unknown[], width: number) {
+  // Each row needs about 62px per full ticker, including space between labels.
+  const lanes = Math.min(4, Math.max(1, Math.ceil(categories.length * 62 / Math.max(1, width - 62))))
+  return categories.map((label, index) => '<br>'.repeat(index % lanes) + String(label))
+}
 
 const attributionNumber = new Intl.NumberFormat('zh-CN', {
   signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2,
@@ -298,8 +302,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
 }) {
   const attribution = figure.layout.uirevision === 'portfolio-attribution'
   const categories = fields(figure.data[0]).x
-  const shortAttribution = attribution && Array.isArray(categories) && categories.length <= 8
-  const scrollRegion = figure.layout.uirevision === 'portfolio-attribution-horizontal' || shortAttribution
+  const scrollRegion = attribution || figure.layout.uirevision === 'portfolio-attribution-horizontal'
     ? undefined : scroll
   const container = useRef<HTMLDivElement>(null)
   const mountPoint = useRef<HTMLDivElement>(null)
@@ -353,29 +356,19 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
   const contribution = figure.layout.uirevision === 'portfolio-contribution'
   useEffect(() => {
     if (!graph || !attribution || !pathname.startsWith('/reports/')) return
-    const print = () => {
+    const resize = () => {
       const measured = container.current?.clientWidth
-      if (!measured || !Array.isArray(categories)) return
-      const labels = categories.map(label => String(label).replace(/\.(SH|SZ|BJ)$/, '<br>.$1')
-        .replace(/^其他 (.+)$/, '其他<br>$1').replace('现金收益', '现金<br>收益'))
-      void relayout(graph, {width: measured, 'xaxis.ticktext': labels})
-    }
-    const restore = () => {
-      if (Array.isArray(categories)) {
-        const measured = container.current?.clientWidth ?? 0
-        const labels = categories.map(label => measured >= 800 ? String(label)
-          : String(label).replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益'))
-        void relayout(graph, {width: scrollRegion ? Math.max(measured, attributionMinWidth) : measured,
-          'xaxis.ticktext': labels})
+      if (measured && Array.isArray(categories)) {
+        void relayout(graph, {width: measured, 'xaxis.ticktext': attributionTicks(categories, measured)})
       }
     }
-    window.addEventListener('beforeprint', print)
-    window.addEventListener('afterprint', restore)
+    window.addEventListener('beforeprint', resize)
+    window.addEventListener('afterprint', resize)
     return () => {
-      window.removeEventListener('beforeprint', print)
-      window.removeEventListener('afterprint', restore)
+      window.removeEventListener('beforeprint', resize)
+      window.removeEventListener('afterprint', resize)
     }
-  }, [graph, attribution, categories, pathname, scrollRegion])
+  }, [graph, attribution, categories, pathname])
   const contributionGroups = useMemo(() => {
     const {x} = fields(figure.data[0])
     if (!contribution || !Array.isArray(x)) return [[], [], []]
@@ -420,18 +413,15 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     const positions = Array.isArray(dates) && dates.length >= 3
       ? [.16, .5, .84].map(fraction => dates[Math.round((dates.length - 1) * fraction)])
       : undefined
-    const categoryLabels = attribution && Array.isArray(xaxis.tickvals) ? xaxis.tickvals.map(label => {
-      const name = String(label)
-      return width != null && width >= 800 ? name
-        : name.replace(/\.(SH|SZ|BJ)$/, '<br>.$1').replace('现金收益', '现金<br>收益')
-    }) : undefined
+    const categoryLabels = attribution && Array.isArray(xaxis.tickvals)
+      ? attributionTicks(xaxis.tickvals, width ?? 390) : undefined
     const zeroWeight = contribution && weightGroup === 2 && Array.isArray(categories)
     const maxWeight = zeroWeight ? Math.max(0, ...(categories as number[])) : 0
     const legendStyle = {
       ...(isNav ? {bgcolor: 'rgba(0,0,0,0)', entrywidth: .46} : {}),
       ...(narrow && !stackedExposure ? {entrywidthmode: 'pixels', entrywidth: 0} : {}),
     }
-    const displayWidth = scrollRegion && width != null ? Math.max(width, attribution ? attributionMinWidth : 520) : width
+    const displayWidth = scrollRegion && width != null ? Math.max(width, 520) : width
     return {
       ...themed, ...compactDates,
       ...(contribution ? {showlegend: false} : {}),
@@ -446,7 +436,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
       xaxis: {
         ...xaxis, ...fields(compactDates.xaxis),
         ...(compact && isNav ? {nticks: 3, ...(positions ? {tickmode: 'array', tickvals: positions} : {})} : {}),
-        ...(categoryLabels ? {tickangle: 0, ticktext: categoryLabels} : {}),
+        ...(categoryLabels ? {tickangle: 0, ticktext: categoryLabels, ticks: 'outside', ticklen: 3} : {}),
         ...(zeroWeight ? {range: [-maxWeight * .08, maxWeight * 1.08], tickmode: 'array', tickvals: [0],
           uirevision: 'zero-ending-weight'} : {}),
         tickfont: {...fields(xaxis.tickfont), size: compact && (isNav || compactDates.xaxis) ? 11 : Math.max(11, Number(fields(xaxis.tickfont).size ?? 13))},
@@ -468,18 +458,15 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
     }}
     onUpdate={icDistribution ? (updated, element) => colorIcBins(updated, element, dark) : undefined} data={data}
     layout={layout} config={chartConfig}
-    useResizeHandler={!fitContainer && !scrollRegion} style={{width: '100%', height: chartHeight,
-      ...(scrollRegion && figure.layout.uirevision === 'portfolio-attribution' ? {minWidth: attributionMinWidth} : {})}} />
+    useResizeHandler={!fitContainer && !scrollRegion} style={{width: '100%', height: chartHeight}} />
     : <div style={{height: chartHeight}}><Skeleton shape="chart" label="正在加载图表" /></div>
 
   if (scrollRegion) {
     return <div className={styles.monthlyChart}>
-      {(attribution ? width != null && width < attributionMinWidth : true) &&
-        <p className={attribution ? styles.attributionHint : styles.scrollHint}>{scrollRegion.hint}</p>}
+      <p className={styles.scrollHint}>{scrollRegion.hint}</p>
       <div className={styles.monthlyScroll} ref={node => { container.current = node; mountPoint.current = node }} tabIndex={0} role="region" aria-label={scrollRegion.label}>
         {plot}
       </div>
-      {figure.layout.uirevision === 'portfolio-attribution' && <AttributionDetails figure={figure} />}
     </div>
   }
 
@@ -496,8 +483,7 @@ function ChartPlot({figure, height, scroll, fitContainer = false, onClick, highl
         </button>)}
       </div>
     </div>}
-    {plot}{figure.layout.uirevision === 'portfolio-attribution' && !pathname.startsWith('/reports/') &&
-    <AttributionDetails figure={figure} />}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
+    {plot}{attribution && <AttributionDetails figure={figure} />}{contribution && <ContributionDetails figure={figure} selected={contributionSelection}
     visible={visibleContribution} onSelect={setContributionSelection} />}</div>
 }
 const detailStatus: Record<string, string> = { ...runStatus, ...orderStatus, ...quality }
