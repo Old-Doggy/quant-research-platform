@@ -31,6 +31,9 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      - name: Lint frontend
+        working-directory: web
+        run: npm run lint -- --deny-warnings
       - name: Check with offline fixtures
         shell: pwsh
         run: ./scripts/run_checks.ps1 -Fixture
