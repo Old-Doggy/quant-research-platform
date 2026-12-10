@@ -39,7 +39,7 @@ header,section{margin-bottom:8px}.evidence{display:block}.evidence>.figure{margi
 RENDER = r"""
 function attributionAxis(axis, width) {
   // Match the workbench: stagger full ticker labels according to the available width.
-  const lanes = Math.min(4, Math.max(1, Math.ceil(axis.tickvals.length * 62 / Math.max(1, width - 62))));
+  const lanes = Math.min(6, Math.max(1, Math.ceil(axis.tickvals.length * 62 / Math.max(1, width - 80))));
   return {...axis, tickangle: 0, ticks: 'outside', ticklen: 3,
           ticktext: axis.tickvals.map((name, index) => '<br>'.repeat(index % lanes) + name),
           tickfont: {...axis.tickfont, size: 11}};
@@ -59,7 +59,9 @@ for (const node of document.querySelectorAll('script[data-figure]')) {
     scroller.append(target);
     target.style.minWidth = '520px';
   }
-  target.style.height = Math.max(target.clientHeight, spec.layout.height || 0) + 'px';
+  const chartHeight = Math.max(target.clientHeight, spec.layout.height || 0);
+  const heightFor = width => chartHeight + (attribution && width < 250 ? 28 : 0);
+  target.style.height = heightFor(target.clientWidth) + 'px';
   const layout = {...spec.layout, autosize: true, height: target.clientHeight};
   delete layout.width;
   if (attribution) layout.xaxis = attributionAxis(layout.xaxis, target.clientWidth);
@@ -70,7 +72,9 @@ for (const node of document.querySelectorAll('script[data-figure]')) {
         const width = target.clientWidth;
         if (width && width !== previous) {
           previous = width;
-          Plotly.relayout(plot, {width, 'xaxis.ticktext': attributionAxis(layout.xaxis, width).ticktext});
+          const height = heightFor(width);
+          target.style.height = height + 'px';
+          Plotly.relayout(plot, {width, height, 'xaxis.ticktext': attributionAxis(layout.xaxis, width).ticktext});
         }
       });
       observer.observe(target);
