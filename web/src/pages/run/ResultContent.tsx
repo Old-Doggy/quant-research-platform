@@ -31,8 +31,6 @@ function darkColors<T>(value: T): T {
   return value
 }
 
-export { displayRecord } from './recordDisplay'
-export { formatMetric } from '../../design/formatMetric'
 const chartConfig = {displaylogo: false, displayModeBar: false, scrollZoom: false, responsive: true}
 
 type Fields = Record<string, unknown>
