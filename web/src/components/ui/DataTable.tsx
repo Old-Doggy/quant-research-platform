@@ -18,6 +18,7 @@ type Props<T, V> = {
 
 export function DataTable<T, V = unknown>({ rows, columns, label, numericColumns = [], pageSize = 25 }: Props<T, V>) {
   const [sorting, setSorting] = useState<SortingState>([])
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table is used directly and its model is never memoized by React Compiler.
   const table = useReactTable({
     data: rows, columns, state: { sorting }, onSortingChange: setSorting,
     initialState: { pagination: { pageSize } }, enableMultiSort: false,

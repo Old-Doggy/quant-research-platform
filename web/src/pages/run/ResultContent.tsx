@@ -499,6 +499,7 @@ export function DataTable({table, label, onSelect, formatCell, highlightedIndex}
       return formatCell ? formatCell(column.key, value) : String(value ?? '—')
     },
   }))
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Table is used directly and its model is never memoized by React Compiler.
   const instance = useReactTable({data: table.rows, columns, getCoreRowModel: getCoreRowModel()})
   return <>
     {label && table.rows.length > 0 && <p className={tableStyles.detailTableHint}>左右滑动查看完整表格</p>}
