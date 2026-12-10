@@ -19,4 +19,3 @@ export function displayDate(value: string) {
 export function headlineValue(value: number | null, format: string) {
   return format === 'ratio3' && value != null ? value.toFixed(3) : formatMetric(value, format)
 }
-
