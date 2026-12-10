@@ -7,8 +7,8 @@ import { join, resolve } from 'node:path'
 
 const output = resolve('../docs/visual/assets/step-m19')
 const test = base.extend<object, { importApi: string }>({
-  importApi: [async ({}, provideOrigin) => {
-    const root = mkdtempSync(join(tmpdir(), 'quant-m19-'))
+  importApi: [async ({ workerIndex }, provideOrigin) => {
+    const root = mkdtempSync(join(tmpdir(), `quant-m19-${workerIndex}-`))
     const child = spawn('python', ['-m', 'uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', '0'], {
       cwd: resolve('..'), env: {
         ...process.env, PORTFOLIO_MODE: 'local', PORTFOLIO_READ_ONLY: '0',
