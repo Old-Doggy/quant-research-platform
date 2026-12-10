@@ -199,8 +199,8 @@
   .top .search { flex: 0 0 var(--touch-target); margin-inline-start: auto; justify-content: center; padding: 0; }
   .search span, .search kbd, .mode, .chip { display: none; }
   .tools { margin: 0; }
-  .crumb { overflow: hidden; text-overflow: ellipsis; }
-  .contextActions { gap: var(--sp-1); }
+  .crumb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .contextActions { flex: none; gap: var(--sp-1); }
 }
 @media print {
   .body { display: block; min-height: auto; }
