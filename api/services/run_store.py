@@ -207,7 +207,7 @@ class RunStore:
                 return None
             json_items = {item['path']: item for item in artifacts['items'] if item.get('kind') == 'json'}
             documents = {'artifacts': artifacts}
-            for name in ('run', 'result', 'manifest'):
+            for name in ('result', 'manifest'):
                 filename = f'{name}.json'
                 expected = json_items[filename]
                 contents = (directory / filename).read_bytes()
@@ -215,7 +215,7 @@ class RunStore:
                         or hashlib.sha256(contents).hexdigest() != expected['sha256']):
                     return None
                 documents[name] = json.loads(contents.decode('utf-8'))
-            run = documents.pop('run')
+            run = json.loads((directory / 'run.json').read_text(encoding='utf-8'))
             if (run['run_id'] != run_id or run['status'] != 'succeeded'
                     or not isinstance(run['context'], dict)
                     or not isinstance(documents['result'], dict)):
