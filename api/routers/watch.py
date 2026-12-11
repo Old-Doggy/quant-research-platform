@@ -33,7 +33,13 @@ def _latest_strategy_run(store, symbol):
     while True:
         page = store.list(kind='strategy', limit=50, cursor=cursor)
         for candidate in page['items']:
-            symbols = candidate['context'].get('symbols')
+            context = candidate['context']
+            if context.get('dataset_id') != local_catalog.DATASET_ID:
+                continue
+            # Old local-daily archives can lack an explicit price mode.
+            if context.get('price_mode') not in (None, local_catalog.VERSION):
+                continue
+            symbols = context.get('symbols')
             if isinstance(symbols, list) and symbol in symbols:
                 return store.get(candidate['run_id'])
         cursor = page['next_cursor']
@@ -110,7 +116,11 @@ def get_watch(symbol: str, dataset_id: Literal['seeded-demo', 'local-daily'] | N
     symbol = symbol.strip().upper()
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9_.-]{0,39}', symbol):
         raise _symbol_not_found()
-    demo = source != 'local' and dataset_id != local_catalog.DATASET_ID
+    dataset_source = {'seeded-demo': 'demo', local_catalog.DATASET_ID: 'local'}.get(dataset_id)
+    if dataset_source and source not in ('auto', dataset_source):
+        raise HTTPException(422, detail={'code': 'INVALID_REQUEST', 'message': '数据集与行情来源不匹配'})
+    source = dataset_source or source
+    demo = source != 'local'
     if demo:
         frame = read_market_file(SAMPLE)
         frame = frame.loc[frame.symbol.eq(symbol)]
