@@ -1,7 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
+
+export class ApiError extends Error {
+  readonly detail?: string
+
+  constructor(status: number, detail?: string) {
+    super(`请求失败 (${status})`)
+    this.detail = detail
+  }
+}
+
 export async function get<T>(path: string): Promise<T> {
   const response = await fetch(`/api${path}`)
-  if (!response.ok) throw new Error(`请求失败 (${response.status})`)
+  if (!response.ok) {
+    const body: { error?: { message?: unknown } } | null = await response.json().catch(() => null)
+    const detail = body?.error?.message
+    throw new ApiError(response.status, typeof detail === 'string' ? detail : undefined)
+  }
   return response.json() as Promise<T>
 }
 export function useRuns(kind: 'strategy' | 'factor' | 'portfolio' = 'strategy', includeMetrics = false) {

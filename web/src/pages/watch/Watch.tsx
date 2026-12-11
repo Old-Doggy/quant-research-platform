@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { useLocalSymbols } from '../../app/api'
+import { ApiError, useLocalSymbols } from '../../app/api'
 import { Drawer } from '../run/Drawer'
 import { CandleChart } from './CandleChart'
 import { eventSide, formatNumber, formatPrice, periodLabels, periods, priceDigits, ranges, useWatchlist, watchRequest } from './market'
@@ -295,7 +295,9 @@ export function Watch() {
     {!query.data && watchlist}
     {query.isPending && <p className={styles.status} role="status">正在读取{periodLabels[period]}行情…</p>}
     {query.isError && <p className={styles.status} role="alert">
-      无法读取 {symbol} 的行情。<button type="button" onClick={() => setParams({})}>查看演示标的</button>
+      无法读取 {symbol} 的行情。
+      {query.error instanceof ApiError && query.error.detail && <span>{query.error.detail}。</span>}
+      <button type="button" onClick={() => setParams({})}>查看演示标的</button>
     </p>}
     {query.isError && picker}
     {query.data && <Terminal key={`${query.data.symbol}:${query.data.context.source}:${query.data.context.as_of}:${period}`}
