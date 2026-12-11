@@ -12,6 +12,7 @@ import { Overview } from '../pages/overview/Overview'
 import { ThreadResult } from '../pages/threads/ThreadResult'
 import { Data } from '../pages/data/Data'
 import { loadRunResult } from './runPrefetch'
+import { watchRequest } from '../pages/watch/market'
 
 const RunResult = lazy(() => loadRunResult().then(module => ({default: module.RunResult})))
 const Watch = lazy(() => import('../pages/watch/Watch').then(module => ({default: module.Watch})))
@@ -50,25 +51,14 @@ function ShellRoute() {
     enabled: false,
     queryFn: () => get<Dataset & { latest_date?: string }>('/datasets/local-daily?version=qfq'),
   }).data
-  const watchSymbol = params.get('symbol') || 'SYNTH_SINGLE'
-  const watchDataset = params.get('dataset_id')
-  const source = params.get('source') ?? 'auto'
-  const watchAsOf = params.get('as_of') ?? (source === 'local' || watchDataset === 'local-daily' ? '' : '2024-02-26')
-  const period = params.get('bar_period')
-  const watchQuery = new URLSearchParams({ source, bar_period: period === '1w' || period === '1m' ? period : '1d' })
-  if (watchDataset) watchQuery.set('dataset_id', watchDataset)
-  if (watchAsOf) watchQuery.set('as_of', watchAsOf)
-  const watch = useQuery({
-    queryKey: ['watch', watchSymbol, watchQuery.toString()],
-    enabled: false,
-    queryFn: () => get<{ context: { dataset_id: string; as_of: string } }>(`/watch/${encodeURIComponent(watchSymbol)}?${watchQuery}`),
-  }).data
-  const watchContext = section === 'watch' ? watch?.context : undefined
-  const dataset = run?.context.dataset_id ?? thread?.dataset.dataset_id ?? watchContext?.dataset_id ??
-    (section === 'watch' ? watchDataset : !id ? activeDataset?.id : undefined)
-  const asOf = run?.context.as_of ?? thread?.dataset.as_of ?? watchContext?.as_of ??
-    (section === 'watch' ? watchAsOf : section === 'data' ? localDetail?.latest_date ?? selected?.as_of : undefined)
-  const object = run?.title ?? thread?.title ?? (section === 'watch' ? watchSymbol : section === 'data' ? selected?.id : id)
+  const watch = watchRequest(params)
+  const watchData = useQuery({ ...watch.queryOptions, enabled: false }).data
+  const isWatch = section === 'watch'
+  const dataset = run?.context.dataset_id ?? thread?.dataset.dataset_id ??
+    (isWatch ? watchData?.context.dataset_id ?? watch.dataset : !id ? activeDataset?.id : undefined)
+  const asOf = run?.context.as_of ?? thread?.dataset.as_of ??
+    (isWatch ? watchData?.quote.date : section === 'data' ? localDetail?.latest_date ?? selected?.as_of : undefined)
+  const object = run?.title ?? thread?.title ?? (isWatch ? watch.symbol : section === 'data' ? selected?.id : id)
   const previousPath = useRef(pathname)
   useEffect(() => {
     document.title = [object && object !== label ? object : null, label, '量化研究工作台'].filter(Boolean).join(' · ')

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useLocalSymbols } from '../../app/api'
 import { Drawer } from '../run/Drawer'
 import { CandleChart } from './CandleChart'
-import { eventSide, formatNumber, formatPrice, periodLabels, periods, priceDigits, ranges, useWatch, useWatchlist } from './market'
+import { eventSide, formatNumber, formatPrice, periodLabels, periods, priceDigits, ranges, useWatchlist, watchRequest } from './market'
 import type { WatchPeriod } from './market'
-import type { MarketEvent } from './market'
+import type { MarketEvent, WatchResponse } from './market'
 import styles from './Watch.module.css'
 
-type Data = NonNullable<ReturnType<typeof useWatch>['data']>
+type Data = WatchResponse
 type Panel = 'settings' | 'overlay' | 'inspector' | 'event' | null
 
 function SymbolPicker({ onSelect }: { onSelect: (symbol: string) => void }) {
@@ -90,7 +91,7 @@ function QuoteHeader({ data, digits, picker }: { data: Data; digits: number; pic
         {quote.amount === null && <small>成交额缺失</small>}
       </div>
     </dl>
-    <p className={styles.asOf}>数据截至<time dateTime={context.as_of}>{context.as_of}</time></p>
+    <p className={styles.asOf}>最新交易日 <time dateTime={quote.date}>{quote.date}</time></p>
     {picker}
   </header>
 }
@@ -134,10 +135,10 @@ function Inspector({ data, events, selected, onSelect }: {
       <dl className={styles.details}>
         <dt>数据集</dt><dd>{context.dataset_id} · {context.version}</dd>
         <dt>行情</dt><dd>{context.source === 'local' ? '本地前复权' : '合成演示'} · {periodLabels[context.bar_period as WatchPeriod]}</dd>
-        <dt>截至</dt><dd>{context.as_of}</dd>
+        <dt>查询截至</dt><dd>{context.as_of}</dd>
         <dt>最新交易日</dt><dd>{data.quote.date}</dd>
         <dt>量额单位</dt><dd>{sourceUnit}</dd>
-        <dt>事件</dt><dd>{events.length ? context.event_run_id : '暂无归档成交'}</dd>
+        <dt>成交归档</dt><dd>{events.length ? context.event_run_id : '暂无归档成交'}</dd>
       </dl>
     </section>
   </>
@@ -278,15 +279,11 @@ function Terminal({ data, period, setPeriod, setAsOf, picker, watchlist }: {
 
 export function Watch() {
   const [params, setParams] = useSearchParams()
-  const symbol = params.get('symbol') || 'SYNTH_SINGLE'
-  const dataset = params.get('dataset_id')
-  const source = params.get('source') ?? 'auto'
-  const asOf = params.get('as_of') ?? (source === 'local' || dataset === 'local-daily' ? '' : '2024-02-26')
-  const period = periods.find(([value]) => value === params.get('bar_period'))?.[0] ?? '1d'
-  const query = useWatch(symbol, dataset, asOf, source, period)
+  const { symbol, asOf, source, period, queryOptions } = watchRequest(params)
+  const query = useQuery(queryOptions)
   function selectLocal(selected: string) {
     const next = new URLSearchParams({ symbol: selected, source: 'local' })
-    if (params.has('as_of')) next.set('as_of', asOf)
+    if (asOf) next.set('as_of', asOf)
     if (period !== '1d') next.set('bar_period', period)
     setParams(next)
   }

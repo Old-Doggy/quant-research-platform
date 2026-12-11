@@ -59,7 +59,7 @@ export function useWatchlist() {
 }
 
 export type WatchPeriod = '1d' | '1w' | '1m'
-type WatchResponse = {
+export type WatchResponse = {
   symbol: string
   name: string
   context: {
@@ -74,14 +74,22 @@ type WatchResponse = {
     missing_required_value_rows: number; invalid_ohlc_rows: number; duplicate_key_rows: number
   }
 }
-export function useWatch(symbol: string, dataset: string | null, asOf: string, source: string, period: WatchPeriod) {
-  const params = new URLSearchParams({ source, bar_period: period })
-  if (dataset) params.set('dataset_id', dataset)
-  if (asOf) params.set('as_of', asOf)
-  return useQuery({
-    queryKey: ['watch', symbol, params.toString()],
-    queryFn: () => get<WatchResponse>(`/watch/${encodeURIComponent(symbol)}?${params}`),
-  })
+export function watchRequest(params: URLSearchParams) {
+  const symbol = params.get('symbol') || 'SYNTH_SINGLE'
+  const dataset = params.get('dataset_id')
+  const asOf = params.get('as_of')
+  const period = periods.find(([value]) => value === params.get('bar_period'))?.[0] ?? '1d'
+  const source = params.get('source') ?? 'auto'
+  const query = new URLSearchParams({ source, bar_period: period })
+  if (dataset) query.set('dataset_id', dataset)
+  if (asOf) query.set('as_of', asOf)
+  return {
+    symbol, dataset, asOf, source, period,
+    queryOptions: {
+      queryKey: ['watch', symbol, query.toString()],
+      queryFn: () => get<WatchResponse>(`/watch/${encodeURIComponent(symbol)}?${query}`),
+    },
+  }
 }
 export function priceDigits(price: number) {
   const size = Math.abs(price)
