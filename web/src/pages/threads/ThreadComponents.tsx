@@ -7,7 +7,7 @@ import styles from './Threads.module.css'
 
 import { displayDate, headlineValue, runUrl, stageLabels, statusLabels } from './threadDisplay'
 
-const icons: Record<string, string> = { ready: '✓', missing: '○', stale: '!', failed: '×', running: '◌' }
+const icons: Record<string, string> = { ready: '✓', missing: '○', stale: '!', blocked: '!', failed: '×', running: '◌' }
 
 export function DatasetDetails({ dataset }: { dataset: ThreadSummary['dataset'] }) {
   return <p className={styles.metadata}>

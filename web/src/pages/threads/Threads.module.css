@@ -76,7 +76,7 @@
 .stepStatus, .stepValue { font-size: 11px; font-variant-numeric: tabular-nums; }
 .step[data-status='ready'] { background: var(--surface); color: var(--text); }
 .step[data-status='ready'] .stepIcon { color: var(--down); }
-.step[data-status='stale'] .stepIcon { color: var(--warning); }
+.step[data-status='blocked'] .stepIcon, .step[data-status='stale'] .stepIcon { color: var(--warning); }
 .step[data-status='failed'] .stepIcon { color: var(--danger); }
 .step[data-status='running'] .stepIcon { color: var(--primary); }
 .primary {
