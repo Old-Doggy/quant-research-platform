@@ -207,15 +207,17 @@ class RunStore:
                 return None
             json_items = {item['path']: item for item in artifacts['items'] if item.get('kind') == 'json'}
             documents = {'artifacts': artifacts}
-            for name in ('result', 'manifest'):
+            for name in ('result', 'manifest', 'run'):
                 filename = f'{name}.json'
-                expected = json_items[filename]
                 contents = (directory / filename).read_bytes()
-                if (len(contents) != expected['bytes']
-                        or hashlib.sha256(contents).hexdigest() != expected['sha256']):
-                    return None
+                # Manifest-less records retain their legacy header contract.
+                if name != 'run' or documents['manifest'] is not None:
+                    expected = json_items[filename]
+                    if (len(contents) != expected['bytes']
+                            or hashlib.sha256(contents).hexdigest() != expected['sha256']):
+                        return None
                 documents[name] = json.loads(contents.decode('utf-8'))
-            run = json.loads((directory / 'run.json').read_text(encoding='utf-8'))
+            run = documents.pop('run')
             if (run['run_id'] != run_id or run['status'] != 'succeeded'
                     or not isinstance(run['context'], dict)
                     or not isinstance(documents['result'], dict)):
