@@ -109,6 +109,10 @@ def _symbol_not_found():
     return HTTPException(404, detail={'code': 'SYMBOL_NOT_FOUND', 'message': '没有该标的的可用行情'})
 
 
+def _invalid_market_data():
+    return HTTPException(422, detail={'code': 'INVALID_MARKET_DATA', 'message': '行情包含无法使用的价格或量额记录'})
+
+
 @router.get('/{symbol}')
 def get_watch(symbol: str, dataset_id: Literal['seeded-demo', 'local-daily'] | None = None,
               as_of: date | None = None, bar_period: Literal['1d', '1w', '1m'] = '1d',
@@ -140,6 +144,8 @@ def get_watch(symbol: str, dataset_id: Literal['seeded-demo', 'local-daily'] | N
             frame = load_local_symbol(local_catalog.local_root(), symbol, adjusted=local_catalog.VERSION)
         except FileNotFoundError:
             raise _symbol_not_found() from None
+        except (OSError, ValueError):
+            raise _invalid_market_data() from None
         frame = frame.loc[frame.symbol.eq(symbol)]
         dataset, version, price_mode = local_catalog.DATASET_ID, local_catalog.VERSION, local_catalog.VERSION
         run = _latest_strategy_run(store, symbol)
@@ -151,6 +157,9 @@ def get_watch(symbol: str, dataset_id: Literal['seeded-demo', 'local-daily'] | N
         selected = selected.tail(300)
     if selected.empty:
         raise HTTPException(422, detail={'code': 'INVALID_REQUEST', 'message': '截止日期前没有可用行情'})
+    quality = build_data_quality_report(selected)
+    if any(quality[key] for key in ('invalid_price_rows', 'invalid_ohlc_rows', 'invalid_activity_rows')):
+        raise _invalid_market_data()
     context = {'dataset_id': dataset, 'version': version, 'as_of': cutoff.isoformat(),
                'bar_period': bar_period, 'price_mode': price_mode, 'source': 'demo' if demo else 'local',
                'event_run_id': run['run_id'] if run else None}
@@ -173,7 +182,6 @@ def get_watch(symbol: str, dataset_id: Literal['seeded-demo', 'local-daily'] | N
              'pre_close': prior, 'change': change, 'change_pct': change / prior if prior else None,
              **{key: float(row[column]) if pd.notna(row.get(column)) else None
                 for key, column in (('volume', 'vol'), ('amount', 'amount'))}}
-    quality = build_data_quality_report(selected)
     quality['issues'] = [{'field': key, 'value': value} for key, value in quality.items()
                          if key not in {'status', 'rows', 'symbols'} and value]
     public_events = [{**event, 'date': event['effective_date'], 'type': event['event_type']}
