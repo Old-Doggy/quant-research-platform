@@ -58,6 +58,16 @@ def _backup_frames(root, symbols, archived_at):
     return {symbol: min(choices)[1] for symbol, choices in backups.items()}
 
 
+def _load_qfq(root, symbols):
+    frames = {}
+    for symbol in symbols:
+        try:
+            frames[symbol] = load_local_symbol(root, symbol, adjusted='qfq')
+        except (OSError, ValueError):
+            continue
+    return frames
+
+
 def load_factor_source(run, result, symbols, draft):
     config = result.get('config') or {}
     context = run['context']
@@ -81,20 +91,26 @@ def load_factor_source(run, result, symbols, draft):
         root = local_root()
         dataset = {'dataset_id': dataset_id, 'version': context['version'],
                    'source_kind': 'local_market', 'price_basis': 'qfq'}
-        current = {}
-        for symbol in symbols:
-            try:
-                current[symbol] = load_local_symbol(root, symbol, adjusted='qfq')
-            except FileNotFoundError:
-                continue
+        current = _load_qfq(root, symbols)
         if len(current) == len(symbols):
             frame = _factor_frame([current[s] for s in symbols], symbols, config, dataset)
             if build_data_fingerprint(frame) == expected:
                 return frame, 'current_qfq'
 
+        snapshot_root = os.environ.get('PORTFOLIO_FACTOR_SNAPSHOT_DIR')
+        if snapshot_root:
+            snapshot = _load_qfq(Path(snapshot_root).expanduser(), symbols)
+            if len(snapshot) == len(symbols):
+                frame = _factor_frame([snapshot[s] for s in symbols], symbols, config, dataset)
+                if build_data_fingerprint(frame) == expected:
+                    return frame, 'retained_snapshot'
+
         backups = _backup_frames(root, symbols, datetime.fromisoformat(run['created_at']))
         if backups and all(symbol in backups or symbol in current for symbol in symbols):
-            frames = [read_market_file(backups[s]) if s in backups else current[s] for s in symbols]
+            try:
+                frames = [read_market_file(backups[s]) if s in backups else current[s] for s in symbols]
+            except (OSError, ValueError):
+                raise SourceVersionMismatch('因子运行的历史行情备份无法读取，未执行模拟') from None
             frame = _factor_frame(frames, symbols, config, dataset)
             if build_data_fingerprint(frame) == expected:
                 return frame, 'updater_backup'
