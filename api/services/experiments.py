@@ -10,6 +10,7 @@ from plotly.subplots import make_subplots
 from api.services.figures import empty_figure, figure_json
 from api.services.factor_view import factor_metrics
 from api.services.portfolio_view import portfolio_baseline, portfolio_curve
+from api.services.run_integrity import archive_restriction
 from portfolio_app.research_charts import PALETTE, style_chart
 from portfolio_app.research_manifest import compare_run_manifests
 
@@ -141,9 +142,14 @@ def compare_strategies(runs):
 def compare_archives(runs, kind):
     verdict = compare_run_manifests([run.get('manifest') for run in runs])
     # The field and reason explain comparability without publishing manifest fingerprints.
-    comparability = {'ranking_allowed': verdict['ranking_allowed'],
-                     'differences': [{key: item[key] for key in ('field', 'reason')}
-                                     for item in verdict['differences']]}
+    differences = [{key: item[key] for key in ('field', 'reason')} for item in verdict['differences']]
+    restrictions = {restriction[0] for run in runs if (restriction := archive_restriction(run))}
+    if 'ARCHIVE_BLOCKED' in restrictions:
+        differences.append({'field': 'integrity', 'reason': '含冻结运行，结论不可引用或排名'})
+    if 'ARCHIVE_STALE' in restrictions:
+        differences.append({'field': 'freshness', 'reason': '含已过期运行，无法排名'})
+    comparability = {'ranking_allowed': not differences and verdict['ranking_allowed'],
+                     'differences': differences}
     labels = [strategy_title(run) if kind == 'strategy' else run['title'] for run in runs]
     parameters = [_parameters(run) for run in runs]
     params_diff = []
