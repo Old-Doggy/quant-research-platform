@@ -186,6 +186,7 @@
 .tableScroll a:hover, .relations a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .runStatus { color: var(--muted); }
 .runStatus[data-status='succeeded'] { color: var(--down-text); }
+.runStatus[data-status='blocked'], .runStatus[data-status='stale'] { color: var(--warning); }
 .runStatus[data-status='failed'] { color: var(--danger); }
 .runMetric + .runMetric { margin-inline-start: var(--sp-3); }
 .relations ul { padding: 0; margin-top: var(--sp-2); list-style: none; }

@@ -103,13 +103,16 @@ def _headline(run):
              'value': _number(metrics.get('total_return')), 'format': 'percent'}]
 
 
+def _research_status(restriction, default):
+    if restriction:
+        return 'blocked' if restriction[0] == 'ARCHIVE_BLOCKED' else 'stale'
+    return default
+
+
 def _node(stage, run, dataset_ready):
     if run is not None:
         restriction = archive_restriction(run)
-        status = 'ready'
-        if restriction:
-            status = 'blocked' if restriction[0] == 'ARCHIVE_BLOCKED' else 'stale'
-        return {'stage': stage, 'status': status, 'run_id': run['run_id'],
+        return {'stage': stage, 'status': _research_status(restriction, 'ready'), 'run_id': run['run_id'],
                 'updated_at': run['created_at'], 'headline': _headline(run),
                 'blockers': [{'code': restriction[0], 'text': restriction[1]}] if restriction else []}
     ready = stage == 'dataset' and dataset_ready
@@ -277,7 +280,8 @@ def _view(members, edges):
         'nodes': [_node(stage, by_stage.get(stage), bool(context.get('dataset_id') and context.get('as_of')))
                   for stage in STAGES],
         'edges': edges, 'next_action': _next_action(by_stage, members, context),
-        'runs': [{**{key: run.get(key) for key in ('run_id', 'kind', 'status', 'created_at')},
+        'runs': [{**{key: run.get(key) for key in ('run_id', 'kind', 'created_at')},
+                  'status': _research_status(archive_restriction(run), run['status']),
                   'title': _run_title(run), 'headline': _headline(run)} for run in reversed(members)],
     }
 
