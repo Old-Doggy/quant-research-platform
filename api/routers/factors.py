@@ -7,6 +7,7 @@ from pydantic import AliasChoices, BaseModel, Field
 
 from api.deps import get_run_store, run_metadata
 from api.services.factor_strategy import SourceVersionMismatch, execute_factor_strategy
+from api.services.run_integrity import archive_restriction
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.factor_compute import BASIC_FACTOR_SPECS
 from portfolio_app.factor_research_job import FactorResearchJobService
@@ -36,6 +37,9 @@ def _factor(store, run_id, body):
     result = run['result'].get('result_payload') or run['result']
     if run['kind'] != 'factor' or run['status'] != 'succeeded' or not isinstance(result, dict):
         raise HTTPException(422, detail={'code': 'INVALID_FACTOR_SOURCE', 'message': '请选择已完成的因子运行'})
+    if restriction := archive_restriction(run):
+        code, reason = restriction
+        raise HTTPException(422, detail={'code': code, 'message': reason})
     symbols = run['context'].get('symbols') or [
         row.get('symbol') for row in result.get('detail') or [] if isinstance(row, dict)]
     symbols = sorted({value for value in symbols if isinstance(value, str) and value})

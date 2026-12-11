@@ -154,7 +154,7 @@ def _replacement_badge(run, baseline, store):
         return None
     target = store.get(target_id)
     target_archive = portfolio_baseline(target['result']) if target and target['kind'] == 'portfolio' else None
-    if target_archive and valid_manifest(target['manifest']):
+    if target_archive and not archive_restriction(target) and valid_manifest(target['manifest']):
         target_integrity = target_archive.get('integrity') or {}
         inputs = baseline.get('inputs') or {}
         target_inputs = target_archive.get('inputs') or {}
