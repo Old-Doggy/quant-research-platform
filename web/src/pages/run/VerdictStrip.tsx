@@ -1,4 +1,5 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
+import { Link } from 'react-router-dom'
 import type { View } from '../../app/api'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { formatMetric } from '../../design/formatMetric'
@@ -42,7 +43,9 @@ export function VerdictStrip({ view, primary, onProvenance, sampleLimited = fals
       <p>{view.judgement}</p>
       {view.badges.length > 0 && <div className={v2.badges} aria-label="可信度">
         {view.badges.map(badge => <span key={badge.kind} data-level={badge.level}>
-          <StatusBadge tone={badge.level === 'warn' ? 'warn' : badge.level === 'ok' ? 'ok' : 'info'}>{badge.text}</StatusBadge>
+          {badge.run_id ?
+            <Link className={v2.action} to={`/runs/${encodeURIComponent(badge.run_id)}`}>{badge.text}</Link> :
+            <StatusBadge tone={badge.level === 'warn' ? 'warn' : badge.level === 'ok' ? 'ok' : 'info'}>{badge.text}</StatusBadge>}
         </span>)}
       </div>}
     </div>
