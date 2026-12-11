@@ -1,6 +1,6 @@
 <h1 align="center">量化研究与可视化平台</h1>
 
-<p align="center">面向 A 股的研究工作台 · 本地单用户 · 当前版本 <strong>1.1.3</strong></p>
+<p align="center">面向 A 股的研究工作台 · 本地单用户 · 当前版本 <strong>1.1.4</strong></p>
 
 <p align="center"><a href="https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml"><img src="https://github.com/Old-Doggy/quant-research-platform/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a></p>
 
