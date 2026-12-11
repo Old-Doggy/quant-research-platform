@@ -202,13 +202,23 @@ class RunStore:
         try:
             if directory.resolve().parent != self.root:
                 return None
-            documents = {name: json.loads((directory / f'{name}.json').read_text(encoding='utf-8'))
-                         for name in ('run', 'result', 'manifest', 'artifacts')}
+            artifacts = json.loads((directory / 'artifacts.json').read_text(encoding='utf-8'))
+            if not isinstance(artifacts['items'], list):
+                return None
+            json_items = {item['path']: item for item in artifacts['items'] if item.get('kind') == 'json'}
+            documents = {'artifacts': artifacts}
+            for name in ('run', 'result', 'manifest'):
+                filename = f'{name}.json'
+                expected = json_items[filename]
+                contents = (directory / filename).read_bytes()
+                if (len(contents) != expected['bytes']
+                        or hashlib.sha256(contents).hexdigest() != expected['sha256']):
+                    return None
+                documents[name] = json.loads(contents.decode('utf-8'))
             run = documents.pop('run')
             if (run['run_id'] != run_id or run['status'] != 'succeeded'
                     or not isinstance(run['context'], dict)
-                    or not isinstance(documents['result'], dict)
-                    or not isinstance(documents['artifacts']['items'], list)):
+                    or not isinstance(documents['result'], dict)):
                 return None
             datetime.fromisoformat(run['created_at'])
             return {**run, **documents}
