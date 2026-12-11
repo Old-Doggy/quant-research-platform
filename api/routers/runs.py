@@ -20,6 +20,8 @@ from api.services.factor_details import ic_section
 from api.services.factor_view import _number as factor_number, build_factor_view
 from api.services.report_html import plotly_source, render_report
 from api.services.view_models import build_strategy_view
+from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
+from portfolio_app.research_manifest import valid_manifest
 
 
 router = APIRouter(prefix='/api/runs')
@@ -141,24 +143,55 @@ def get_run_table(run_id: str, name: str, limit: int = Query(25, ge=1, le=200),
             'rows': page, 'next_cursor': next_cursor, 'offset': offset}
 
 
-def _run_view(run):
+def _replacement_badge(run, baseline, store):
+    integrity = baseline.get('integrity') or {}
+    target_id = integrity.get('superseded_by')
+    if (integrity.get('status') != 'BLOCKED' or not isinstance(target_id, str)
+            or not target_id or target_id == run['run_id']
+            or resolve_capability_mode() is CapabilityMode.PUBLIC):
+        return None
+    target = store.get(target_id)
+    target_archive = portfolio_baseline(target['result']) if target and target['kind'] == 'portfolio' else None
+    if target_archive and valid_manifest(target['manifest']):
+        target_integrity = target_archive.get('integrity') or {}
+        inputs = baseline.get('inputs') or {}
+        target_inputs = target_archive.get('inputs') or {}
+        strategy = (baseline.get('config') or {}).get('strategy_key')
+        symbols = inputs.get('symbols')
+        target_symbols = target_inputs.get('symbols')
+        if (target_integrity.get('status') == 'VERIFIED' and target['context'].get('price_mode') == 'raw'
+                and strategy and strategy == (target_archive.get('config') or {}).get('strategy_key')
+                and inputs.get('sessions') and inputs['sessions'] == target_inputs.get('sessions')
+                and isinstance(symbols, list) and isinstance(target_symbols, list)
+                and symbols and all(isinstance(symbol, str) for symbol in [*symbols, *target_symbols])
+                and set(symbols) == set(target_symbols)):
+            return {'kind': 'archive-replacement', 'level': 'info',
+                    'text': f'PIT 替代归档 · {target_id}', 'run_id': target_id}
+    return {'kind': 'archive-replacement', 'level': 'warn', 'text': 'PIT 替代归档未通过本机核验'}
+
+
+def _run_view(run, store):
     build_view = _VIEW_BUILDERS.get(run['kind'])
     if build_view is None:
         raise HTTPException(422, detail={'code': 'INVALID_REQUEST', 'message': '仅支持策略、因子和组合运行'})
-    if run['kind'] == 'portfolio':
-        _portfolio_archive(run)
-    return build_view(run, run['result'], run['manifest'], run['artifacts'])
+    baseline = _portfolio_archive(run) if run['kind'] == 'portfolio' else None
+    view = build_view(run, run['result'], run['manifest'], run['artifacts'])
+    if baseline is not None:
+        replacement = _replacement_badge(run, baseline, store)
+        if replacement:
+            view['badges'].append(replacement)
+    return view
 
 
 @router.get('/{run_id}/view', response_model=PortfolioView | StrategyView)
 def get_run_view(run_id: str, store=Depends(get_run_store)):
-    return _run_view(_stored_run(store, run_id))
+    return _run_view(_stored_run(store, run_id), store)
 
 
 @router.get('/{run_id}/report.html', response_class=HTMLResponse)
 def get_report_html(run_id: str, store=Depends(get_run_store)):
     run = _stored_run(store, run_id)
-    view = _run_view(run)
+    view = _run_view(run, store)
     try:
         source = plotly_source()
     except OSError:
