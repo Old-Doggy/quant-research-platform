@@ -5,12 +5,13 @@ from datetime import datetime, timedelta, timezone
 from itertools import combinations
 import math
 from statistics import mean
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from api.deps import run_metadata
 from portfolio_app.research_manifest import compare_run_manifests
 
 from .portfolio_view import portfolio_baseline
+from .run_integrity import archive_restriction
 
 
 STAGES = ('dataset', 'factor', 'strategy', 'portfolio', 'experiment', 'showcase')
@@ -68,7 +69,11 @@ def _group_key(run):
     dataset, as_of = _context_key(run)
     symbols = _symbols(run)
     if all(isinstance(value, str) and value for value in (dataset, as_of, identity)) and symbols:
-        return dataset, as_of, symbols, 'factor' if run['kind'] == 'factor' else 'strategy', identity
+        context = run['context']
+        # Legacy runs with missing dimensions cannot stand in for a known version or basis.
+        dimensions = tuple(context.get(key) for key in ('version', 'price_mode', 'bar_period'))
+        if all(value is None or isinstance(value, str) for value in dimensions):
+            return dataset, as_of, *dimensions, symbols, run['kind'], identity
     return None
 
 
@@ -85,6 +90,8 @@ def _number(value):
 
 
 def _headline(run):
+    if archive_restriction(run):
+        return []
     result, baseline, _ = _archive_blocks(run)
     if run['kind'] == 'factor':
         analysis = _mapping(result.get('analysis'))
@@ -96,22 +103,15 @@ def _headline(run):
              'value': _number(metrics.get('total_return')), 'format': 'percent'}]
 
 
-def _stale_reason(run):
-    for source in (run['context'], run['result']):
-        reason = source.get('stale_reason')
-        if isinstance(reason, str) and reason:
-            return reason
-        if source.get('status') == 'stale':
-            return '归档标记为已过期'
-    return None
-
-
 def _node(stage, run, dataset_ready):
     if run is not None:
-        stale = _stale_reason(run)
-        return {'stage': stage, 'status': 'stale' if stale else 'ready', 'run_id': run['run_id'],
+        restriction = archive_restriction(run)
+        status = 'ready'
+        if restriction:
+            status = 'blocked' if restriction[0] == 'ARCHIVE_BLOCKED' else 'stale'
+        return {'stage': stage, 'status': status, 'run_id': run['run_id'],
                 'updated_at': run['created_at'], 'headline': _headline(run),
-                'blockers': [{'code': 'ARCHIVE_STALE', 'text': stale}] if stale else []}
+                'blockers': [{'code': restriction[0], 'text': restriction[1]}] if restriction else []}
     ready = stage == 'dataset' and dataset_ready
     return {'stage': stage, 'status': 'ready' if ready else 'missing', 'run_id': None,
             'updated_at': None, 'headline': [], 'blockers': []}
@@ -152,6 +152,10 @@ def _group_runs(store):
                 continue
             if parent['context'].get('version') != child['context'].get('version'):
                 continue
+            # Explicit legacy lineage can omit basis or granularity on one side.
+            if any(parent['context'].get(key) is not None and child['context'].get(key) is not None
+                   and parent['context'][key] != child['context'][key] for key in ('price_mode', 'bar_period')):
+                continue
             if _stage(child) != child['kind'] and (parent['kind'] != 'factor'
                     or child['context']['source_factor_run_id'] != parent_id):
                 continue
@@ -188,15 +192,19 @@ def _next_action(by_stage, members, context):
     if not context.get('dataset_id'):
         return {'stage': 'dataset', 'label': '先选数据集', 'reason': '缺少归档数据集', 'href': '/data'}
     for stage in ('factor', 'strategy', 'portfolio'):
-        if stage in by_stage and (reason := _stale_reason(by_stage[stage])):
+        if stage in by_stage and (restriction := archive_restriction(by_stage[stage])):
+            code, reason = restriction
+            if code == 'ARCHIVE_BLOCKED':
+                href = '/runs/' + quote(by_stage[stage]['run_id'], safe='')
+                return {'stage': stage, 'label': '查看归档限制', 'reason': reason, 'href': href}
             href = '/factors' if stage == 'factor' else f'/{stage}'
             return {'stage': stage, 'label': '重跑', 'reason': reason, 'href': href}
     if 'strategy' in by_stage and by_stage['strategy']['kind'] == 'strategy' and 'portfolio' not in by_stage:
         run_id = by_stage['strategy']['run_id']
-        return {'stage': 'portfolio', 'label': '用策略做组合', 'reason': '该研究线有策略结果，尚无组合结果',
+        return {'stage': 'portfolio', 'label': '查看关联组合', 'reason': '按所选策略查询关联的组合归档',
                 'href': '/portfolio?' + urlencode({'from_run': run_id})}
     for recent, older in combinations(reversed(members), 2):
-        if recent['kind'] != older['kind'] or _stale_reason(recent) or _stale_reason(older):
+        if recent['kind'] != older['kind'] or archive_restriction(recent) or archive_restriction(older):
             continue
         try:
             comparable = compare_run_manifests([recent['manifest'], older['manifest']])['ranking_allowed']
