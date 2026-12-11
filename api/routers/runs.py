@@ -19,6 +19,8 @@ from api.services.portfolio_view import (
 from api.services.factor_details import ic_section
 from api.services.factor_view import _number as factor_number, build_factor_view
 from api.services.report_html import plotly_source, render_report
+from api.services.run_integrity import archive_restriction
+from api.services.threads import linked_portfolios
 from api.services.view_models import build_strategy_view
 from portfolio_app.capability_mode import CapabilityMode, resolve_capability_mode
 from portfolio_app.research_manifest import valid_manifest
@@ -221,6 +223,19 @@ def list_runs(kind: str | None = None, limit: int = Query(50, ge=1, le=500),
             item['comparison_metrics'] = {key: metrics.get(key) for key in ('total_return', 'max_drawdown', 'sharpe')}
         return JSONResponse({**page, 'items': items})
     return {**page, 'items': items}
+
+
+@router.get('/{run_id}/portfolios')
+def get_linked_portfolios(run_id: str, store=Depends(get_run_store)):
+    source = _stored_run(store, run_id)
+    if source['kind'] != 'strategy':
+        raise HTTPException(422, detail={'code': 'INVALID_REQUEST', 'message': '请选择策略运行'})
+    items = []
+    for child in linked_portfolios(store, source):
+        restriction = archive_restriction(child)
+        items.append({'run_id': child['run_id'], 'title': child['title'],
+                      'restriction': restriction[1] if restriction else None})
+    return {'strategy': {'run_id': run_id, 'title': strategy_title(source)}, 'items': items}
 
 
 @router.get('/{run_id}', response_model=RunDetail)

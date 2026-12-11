@@ -117,6 +117,35 @@ def _node(stage, run, dataset_ready):
             'updated_at': None, 'headline': [], 'blockers': []}
 
 
+def _same_input_context(parent, child):
+    source = parent['context']
+    target = child['context']
+    return (
+        _context_key(parent) == _context_key(child)
+        and all(isinstance(value, str) and value for value in _context_key(parent))
+        and source.get('version') == target.get('version')
+        and all(source.get(key) is None or target.get(key) is None or source[key] == target[key]
+                for key in ('price_mode', 'bar_period'))
+    )
+
+
+def linked_portfolios(store, strategy):
+    """Find explicit child archives, including records outside the first page."""
+    cursor = None
+    while True:
+        page = store.list(kind='portfolio', limit=500, cursor=cursor)
+        for item in page['items']:
+            if not _same_input_context(strategy, item):
+                continue
+            child = store.get(item['run_id'])
+            if (child and strategy['run_id'] in _parents(child)
+                    and _symbols(strategy) and _symbols(strategy) == _symbols(child)):
+                yield child
+        cursor = page['next_cursor']
+        if cursor is None:
+            break
+
+
 def _group_runs(store):
     runs = {}
     cursor = None
@@ -143,19 +172,13 @@ def _group_runs(store):
     parents = {run_id: _parents(run) for run_id, run in runs.items()}
     for child_id, parent_ids in parents.items():
         child = runs[child_id]
-        context = _context_key(child)
-        if not all(isinstance(value, str) and value for value in context):
-            continue
         for parent_id in parent_ids:
             parent = runs.get(parent_id)
-            if parent is None or parent_id == child_id or _context_key(parent) != context:
+            if parent is None or parent_id == child_id or not _same_input_context(parent, child):
                 continue
-            if parent['context'].get('version') != child['context'].get('version'):
-                continue
-            # Explicit legacy lineage can omit basis or granularity on one side.
-            if any(parent['context'].get(key) is not None and child['context'].get(key) is not None
-                   and parent['context'][key] != child['context'][key] for key in ('price_mode', 'bar_period')):
-                continue
+            if parent['kind'] == 'strategy' and child['kind'] == 'portfolio':
+                if not _symbols(parent) or _symbols(parent) != _symbols(child):
+                    continue
             if _stage(child) != child['kind'] and (parent['kind'] != 'factor'
                     or child['context']['source_factor_run_id'] != parent_id):
                 continue
